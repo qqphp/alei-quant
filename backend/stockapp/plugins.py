@@ -24,6 +24,9 @@ SUPPORTED_DATASETS = FINANCIAL_DATASETS | {"bars:d", "bars:w", "bars:m", "bars:5
 
 
 def validate_manifest(manifest):
+    timing = manifest.get("execution_timing", "next_open")
+    if timing not in {"next_open", "same_close"} or (timing == "same_close" and manifest.get("frequency") != "d"):
+        raise ValueError("execution_timing 只支持 next_open 或日线 same_close")
     if manifest.get("api_version") != "1" or manifest.get("frequency") not in {"d", "w", "m", "5", "15", "30", "60"}:
         raise ValueError("当前执行接口为版本 1，支持日/周/月及 5/15/30/60 分钟信号")
     if type(manifest.get("lookback")) is not int or not 1 <= manifest["lookback"] <= 10000:

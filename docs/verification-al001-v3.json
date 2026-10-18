@@ -1,0 +1,118 @@
+{
+  "checked_at": "2026-10-18T10:28:01.809614+08:00",
+  "data_version": 34217,
+  "engine_version": "cash-ledger-0.15.0",
+  "strategy_version": "3.0.0",
+  "target_values_matched": 20,
+  "screenshot_colors_unchanged": 72,
+  "indicator_fields_unchanged": true,
+  "formula_arrows": 7,
+  "reports": [
+    {
+      "strategy": "alei_red_change",
+      "run_id": "43b310d5-9c88-4392-a5a7-d5e4b7b301dd",
+      "replay_id": "5cb5bae3-75c8-4eb6-9c50-0b60d1ce0c05",
+      "trades": 6,
+      "same_day_raw_close": true,
+      "effective_slippage": 0,
+      "frozen_replay_and_export_equal": true,
+      "metrics": {
+        "fees": 3221.62,
+        "notes": [],
+        "sharpe": -0.08603637035947259,
+        "turnover": 5.666884504357653,
+        "risk_free": 0.02,
+        "volatility": 0.08527432302739263,
+        "trade_count": 6,
+        "max_drawdown": 0.034277049293355843,
+        "total_return": 0.0026013799999999865,
+        "annual_return": 0.009134474924603175,
+        "annualization": "252 个交易日；日末净值、样本标准差；换手=双向成交额/平均净资产",
+        "excess_method": "策略区间总收益减价格指数区间总收益；百分点差，不是相对净值比或 alpha",
+        "excess_return": 0.1650334746755221,
+        "benchmark_return": -0.1624320946755221
+      }
+    },
+    {
+      "strategy": "alei_green_change",
+      "run_id": "2673d2ee-cbbe-4486-9fbf-ad0c6946f22a",
+      "replay_id": "ff9051f4-4882-4180-af5b-d7dfd5c27fe0",
+      "trades": 5,
+      "same_day_raw_close": true,
+      "effective_slippage": 0,
+      "frozen_replay_and_export_equal": true,
+      "metrics": {
+        "fees": 2385.02,
+        "notes": [],
+        "sharpe": 0.18559284487190392,
+        "turnover": 4.682742161047547,
+        "risk_free": 0.02,
+        "volatility": 0.21642669314421803,
+        "trade_count": 5,
+        "max_drawdown": 0.11122960627858314,
+        "total_return": 0.010676979999999947,
+        "annual_return": 0.03787083689346549,
+        "annualization": "252 个交易日；日末净值、样本标准差；换手=双向成交额/平均净资产",
+        "excess_method": "策略区间总收益减价格指数区间总收益；百分点差，不是相对净值比或 alpha",
+        "excess_return": 0.17310907467552206,
+        "benchmark_return": -0.1624320946755221
+      }
+    }
+  ],
+  "legacy": [
+    {
+      "key": "v2-alei_red_change",
+      "run_id": "6fe4c4af-4d5e-45d6-abec-725a9da45f52",
+      "replay_id": "719a050b-424b-434a-8082-63b532b9c76c",
+      "manifest_and_result_equal": true
+    },
+    {
+      "key": "v2-alei_green_change",
+      "run_id": "61af6630-b555-490b-82a9-30d2099580a4",
+      "replay_id": "c020d71e-1763-4679-9271-b582628cbb65",
+      "manifest_and_result_equal": true
+    },
+    {
+      "key": "v1.1-alei_red_change",
+      "run_id": "3337ff1e-6111-4023-99cf-168c96f4423a",
+      "replay_id": "48c2cc43-b334-4ee6-9958-f0e87de76a95",
+      "manifest_and_result_equal": true
+    },
+    {
+      "key": "v1.1-alei_green_change",
+      "run_id": "e7b58077-6b52-4593-b826-5fb805577cc6",
+      "replay_id": "3720505f-28de-4b94-9338-907ba97b2969",
+      "manifest_and_result_equal": true
+    },
+    {
+      "key": "v1.0-alei_red_change",
+      "run_id": "88b8ee20-f903-4f94-aeb9-dcb07e737bcb",
+      "replay_id": "98bf4119-95e3-4bd6-a31c-837a4379294f",
+      "manifest_and_result_equal": true
+    },
+    {
+      "key": "v1.0-alei_green_change",
+      "run_id": "ac4cdfbc-b6d7-40aa-9342-ac74e9a07974",
+      "replay_id": "89e0aa57-2e66-4b19-947e-7a6b19a0a433",
+      "manifest_and_result_equal": true
+    },
+    {
+      "key": "classic",
+      "run_id": "a04ecb13-cddc-4fb8-9f88-baabc2825e38",
+      "replay_id": "96a339cd-92b3-499d-8b86-86f84419ae9c",
+      "manifest_and_result_equal": true
+    }
+  ],
+  "models": {
+    "alei_red_change": {
+      "id": "alei_red_change",
+      "version": "3.0.0",
+      "digest": "1436db86e61436c111f0e28f59b7d4636f2121e01561cf42b5aa55f08d26a72a"
+    },
+    "alei_green_change": {
+      "id": "alei_green_change",
+      "version": "3.0.0",
+      "digest": "9f8ea300a492b85c4330c28ba6f9a8c99a6b013bf72d7ea71c494ca7eae9aa28"
+    }
+  }
+}

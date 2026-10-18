@@ -1,4 +1,4 @@
-from stockapp.rvc001 import strategy_targets
+from stockapp.al001 import strategy_targets
 
 
 class Strategy:

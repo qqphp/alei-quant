@@ -1,0 +1,155 @@
+{
+  "code": "sh.603833",
+  "data_version": 34215,
+  "raw_source_count": 915,
+  "raw_source_first": "2023-01-03",
+  "raw_source_last": "2026-10-16",
+  "price_basis": "stored official forward-adjustment factors",
+  "snapshot_sha256": "b4744550cd92ca77a59e50a36268738187d3fa0c0d80afa4f719efcbd3e12e70",
+  "track_order": [
+    "UP",
+    "DOWN",
+    "UP1",
+    "DOWN1"
+  ],
+  "cases": [
+    {
+      "date": "2026-07-29",
+      "mid": 32.297999999999995,
+      "width": 0.8134374999999996,
+      "actual": [
+        33.11,
+        31.48,
+        33.92,
+        30.67
+      ],
+      "expected": [
+        33.11,
+        31.48,
+        33.92,
+        30.67
+      ],
+      "matched": true
+    },
+    {
+      "date": "2026-07-30",
+      "mid": 33.04,
+      "width": 0.856875,
+      "actual": [
+        33.9,
+        32.18,
+        34.75,
+        31.33
+      ],
+      "expected": [
+        33.9,
+        32.18,
+        34.75,
+        31.33
+      ],
+      "matched": true
+    },
+    {
+      "date": "2026-07-31",
+      "mid": 33.802,
+      "width": 0.8362499999999997,
+      "actual": [
+        34.64,
+        32.97,
+        35.47,
+        32.13
+      ],
+      "expected": [
+        34.64,
+        32.97,
+        35.47,
+        32.13
+      ],
+      "matched": true
+    },
+    {
+      "date": "2026-10-15",
+      "mid": 30.796,
+      "width": 0.5296874999999999,
+      "actual": [
+        31.33,
+        30.27,
+        31.86,
+        29.74
+      ],
+      "expected": [
+        31.33,
+        30.27,
+        31.86,
+        29.74
+      ],
+      "matched": true
+    },
+    {
+      "date": "2026-10-16",
+      "mid": 30.8,
+      "width": 0.5434374999999998,
+      "actual": [
+        31.34,
+        30.26,
+        31.89,
+        29.71
+      ],
+      "expected": [
+        31.34,
+        30.26,
+        31.89,
+        29.71
+      ],
+      "matched": true
+    }
+  ],
+  "original_three_dates_matched": true,
+  "arrows": [
+    {
+      "date": "2026-07-01",
+      "direction": "buy"
+    },
+    {
+      "date": "2026-07-22",
+      "direction": "sell"
+    },
+    {
+      "date": "2026-07-29",
+      "direction": "buy"
+    },
+    {
+      "date": "2026-08-04",
+      "direction": "sell"
+    },
+    {
+      "date": "2026-08-19",
+      "direction": "buy"
+    },
+    {
+      "date": "2026-09-02",
+      "direction": "sell"
+    },
+    {
+      "date": "2026-09-21",
+      "direction": "buy"
+    }
+  ],
+  "tdx_client_compiled": false,
+  "screenshot": {
+    "sha256": "913d19a8ed6cfa9c2fa7923b7225327ffc601081d5fc26c84f2eb7f8e4ad10c5",
+    "size": [
+      2511,
+      1231
+    ],
+    "colored_bars_matched": 72,
+    "colored_bars_total": 72,
+    "track_positions_sampled": 70,
+    "track_values_sampled": 280,
+    "track_rms_pixels": 0.315216932967576,
+    "track_max_abs_pixels": 1.2340594609077016,
+    "price_to_y_slope": -41.336320816503765,
+    "price_to_y_intercept": 2365.141667316855,
+    "limitation": "像素为近似图形证据，不是额外精确报价；箭头核对日期，未拟合纵向留白。"
+  }
+}

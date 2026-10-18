@@ -1,4 +1,4 @@
-"""日线现金账本适配器；已结束行情发信号，下一开盘成交，历史输入固定。"""
+"""现金账本；固定历史输入，成交时点按运行清单冻结。"""
 from copy import deepcopy
 from datetime import date, datetime, time
 from decimal import Decimal, ROUND_HALF_UP
@@ -24,7 +24,7 @@ from .corporate_actions import merge_dividends, reference_cash, VERIFIED_REFEREN
 from .asset_rules import rules_for, supplemental_actions, growth_documents, floor_quantity, quantity_error, ipo_unlimited_days, price_bounds
 from .config import ROOT
 
-ENGINE_VERSION = "cash-ledger-0.13.1"
+ENGINE_VERSION = "cash-ledger-0.15.0"
 D = lambda value: Decimal(str(value))
 
 
@@ -51,6 +51,10 @@ def manifest(config):
         raise ValueError("模型版本不存在或已停用")
     plugins.validate_manifest(strategy["manifest"])
     config = dict(config)
+    execution_timing = strategy["manifest"].get("execution_timing", "next_open")
+    same_close = execution_timing == "same_close"
+    if same_close:
+        config["slippage"] = 0
     config["parameters"] = plugins.validate_parameters(strategy["manifest"], config.get("parameters", {}))
     codes = list(dict.fromkeys(config["codes"]))
     if not codes:
@@ -60,12 +64,17 @@ def manifest(config):
     version = db.latest_version()
     instruments = {r["code"]: r for r in db.payloads("instruments", version=version)}
     asset_rules = {code: rules_for(code, instruments.get(code), config["start"], config["end"]) for code in codes}
+    if same_close:
+        for rule in asset_rules.values():
+            if rule.get("order_policy"):
+                rule["order_policy"] = rule["order_policy"].replace("下一开盘", "同日收盘")
     etf = any(rule["kind"] == "etf" for rule in asset_rules.values())
     growth = any(rule.get("board") for rule in asset_rules.values())
     verify_reference_documents(codes)
     dependencies = dict(sorted((distribution.metadata["Name"], distribution.version) for distribution in importlib.metadata.distributions()))
     return {"config": config, "data_version": version, "strategy": strategy,
             "engine_version": ENGINE_VERSION, "dependencies": dependencies,
+            "al001_formula": "reconstructed", "execution_timing": execution_timing,
             "python_version": sys.version.split()[0],
             "as_of": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),
             "resource_limits": {"memory_bytes": 2*1024**3, "timeout_seconds": 3600},
@@ -74,10 +83,10 @@ def manifest(config):
             "trading_rule_documents": growth_documents() if growth else [],
             "company_action_references": VERIFIED_REFERENCES, "seed": 0,
             "assumptions": ["现金做多、T+1；主板/创业板百股买入，科创板最低 200 股、增量 1 股；ETF 百份买入、每笔最多 100 万份；不融资、不借券、不模拟一级申赎",
-                "历史分钟 bar 结束后决策，下一 bar 开盘执行，零时延成交近似；午休/隔夜顺延到下一常规竞价 bar，目标变化才下单、订单只对下一 bar 有效" if minute else "日线收盘后、周线周六 17:30、月线次月 1 日 17:30 产生对应周期信号；目标变化才下单，订单只在下一可用交易日有效",
+                "使用当日完整K线确认信号、按同日原始收盘价假设成交；固定零滑点，属于研究口径；目标变化才下单，未成交余量当日到期" if same_close else "历史分钟 bar 结束后决策，下一 bar 开盘执行，零时延成交近似；午休/隔夜顺延到下一常规竞价 bar，目标变化才下单、订单只对下一 bar 有效" if minute else "日线收盘后、周线周六 17:30、月线次月 1 日 17:30 产生对应周期信号；目标变化才下单，订单只在下一可用交易日有效",
                 "分钟上下文按当前已结束 bar 估值；财务只有日期，公告日后的首个交易日才可用" if minute else "周/月信号以最近已结束日线估值；财务截至该已结束交易日按披露日期过滤，不提前使用下一交易日才可用的公告",
-                "开盘只读取开盘价/前收盘参考/已知交易状态；涨停开盘不买、跌停开盘不卖，属于保守近似",
-                "成交量上限使用前一根已完成分钟 bar 的量；价格边界取当天开市已知前收盘基准，不读取执行 bar 的未来高低/收盘/成交量" if minute else "成交量上限使用前一交易日成交量；不使用执行日的未来全天量价",
+                "按原始收盘价和前收盘参考判断边界；涨停收盘不买、跌停收盘不卖；卖单先于买单，保留T+1、数量、资金和费用约束" if same_close else "开盘只读取开盘价/前收盘参考/已知交易状态；涨停开盘不买、跌停开盘不卖，属于保守近似",
+                "成交量上限使用前一交易日成交量；收盘成交后登记分红权益，费用计入当日日末净值" if same_close else "成交量上限使用前一根已完成分钟 bar 的量；价格边界取当天开市已知前收盘基准，不读取执行 bar 的未来高低/收盘/成交量" if minute else "成交量上限使用前一交易日成交量；不使用执行日的未来全天量价",
                 "佣金含经手/监管等券商收费；股票另列印花税/过户费与固定股息税，已核验 ETF 二级交易无印花税/过户费、公告现金分红税率为零" if etf else "佣金含用户选择的经手/监管等券商收费，另列卖方印花税和过户费；分红使用用户固定税率假设",
                 "财报为按公告/快报更新日期过滤的当前回溯版本，日期次一交易日可用；缺少声明的数据/字段则停止",
                 *([UNIVERSE_NOTE] if 'universe' in strategy['manifest'].get('datasets',[]) else []),
@@ -85,7 +94,7 @@ def manifest(config):
                 "送转除权日开盘前，跨日待执行目标按已知原始开盘价及含权益的开盘净资产重算数量；数量按各资产规则，零股不得拆分申报；这属于平台目标执行政策，不模拟券商隔夜委托自动调整",
                 "已核验的差异化分红区分实收股利与摊薄除息金额，公告来源与条款固定在清单；未知特殊行动继续停止",
                 "主板风险警示/上市初期继续拒绝；科创/创业普通及 ST 为 20%，IPO 前五个完整日历交易日无涨跌幅；未知特殊事件停止核验，不从名称推断退市整理",
-                "科创/创业采用限价数量上限约束的开盘成交近似，未模拟价格笼子、保护限价、临停与盘口排队；不称为真实市价申报；未平仓按期末价格估值，不伪造卖出"],
+                ("科创/创业采用限价数量上限约束的收盘成交近似" if same_close else "科创/创业采用限价数量上限约束的开盘成交近似") + "，未模拟价格笼子、保护限价、临停与盘口排队；不称为真实市价申报；未平仓按期末价格估值，不伪造卖出"],
             "sources": ["https://www.baostock.com/mainContent?file=dividInfo.md",
                         "https://fgk.chinatax.gov.cn/zcfgk/c102416/c5211343/content.html",
                         "https://one.sse.com.cn/onething/gptz/",
@@ -165,6 +174,9 @@ def backtest(job):
             raise ValueError(f"{dependency} 版本变化，请按历史依赖锁重建环境后复现")
     codes, start, end = cfg["codes"], cfg["start"], cfg["end"]
     frequency = run["strategy"]["manifest"]["frequency"]
+    same_close = run.get("execution_timing", "next_open") == "same_close"
+    if same_close and frequency != "d":
+        raise ValueError("同日收盘成交只支持日线信号")
     as_of = datetime.fromisoformat(run["as_of"])
     random.seed(run["seed"])
     np.random.seed(run["seed"])
@@ -275,7 +287,7 @@ def backtest(job):
     pending, targets = [], {c: 0.0 for c in codes}
     warnings = set()
     if ipo_days:
-        warnings.add("科创/创业板以限价数量上限约束下一开盘成交近似，不重建市价类型、连续竞价价格笼子、IPO 临停或集合竞价排队。最低申报量与合法委托的部分成交分开；科创部分成交可少于 200 股，创业部分成交保守按整百处理、零股全额清理。")
+        warnings.add(("科创/创业板以限价数量上限约束同日收盘成交近似" if same_close else "科创/创业板以限价数量上限约束下一开盘成交近似") + "，不重建市价类型、连续竞价价格笼子、IPO 临停或集合竞价排队。最低申报量与合法委托的部分成交分开；科创部分成交可少于 200 股，创业部分成交保守按整百处理、零股全额清理。")
         warnings.add("两板普通/ST 按 20%，IPO 前五交易日由完整上市日历计数；未知退市整理/重新上市事件不由名称或 isST 推断。深市 ST 每日累计限额仅统计本模拟账户，不代表真实投资者多账户合并核验。")
     if any(rule["kind"] == "etf" for rule in asset_rules.values()):
         warnings.add("ETF 按已核验产品和来源区间执行，正式管理人公告补充 BaoStock 缺失权益；条款、原件摘要和来源固化在运行清单。原始参考价核对不能保证来源未披露的其它事件完整。")
@@ -370,7 +382,7 @@ def backtest(job):
             event['universe_ref'] = universe_ref
         signal_log.append(event)
 
-    def execute(open_bars, previous_bars, day, at=None):
+    def execute(open_bars, previous_bars, day, at=None, price_field="open"):
         nonlocal cash, pending
         # 策略输出目标权重；送转后的股份单位改变，旧股数不能直接代表原清仓/减仓目标。
         opening_nav = None
@@ -415,7 +427,7 @@ def backtest(job):
                 order.update(execution_date=day, filled=0, status="rejected", reason="当前周期无交易行情（停牌），未伪造价格")
                 orders.append(order)
                 continue
-            op = D(bar["open"])
+            op = D(bar[price_field])
             reference = D(bar["preclose"] or previous["close"])
             lower, upper = price_bounds(reference, rule, day in ipo_days.get(code, set()))
             declaration_error = quantity_error(requested, side, quantity(code), rule)
@@ -433,9 +445,9 @@ def backtest(job):
             elif rule.get("st_daily_buy_maximum") and bar.get("isST") == "1" and side == "buy" and requested + sum(t["quantity"] for t in trades if t["date"] == day and t["code"] == code and t["side"] == "buy") > rule["st_daily_buy_maximum"]:
                 reason = "创业板 ST 单日累计买入超过 50 万股，未模拟拆单"
             elif side == "buy" and upper is not None and op >= upper:
-                reason = "涨停开盘，保守不买入"
+                reason = "涨停收盘，保守不买入" if price_field == "close" else "涨停开盘，保守不买入"
             elif side == "sell" and lower is not None and op <= lower:
-                reason = "跌停开盘，保守不卖出"
+                reason = "跌停收盘，保守不卖出" if price_field == "close" else "跌停开盘，保守不卖出"
             max_quantity = floor_quantity(D(previous["volume"] or 0) * D(cfg["participation"]), rule)
             executable = min(requested, max_quantity)
             if side == "sell":
@@ -443,9 +455,10 @@ def backtest(job):
                 executable = min(executable, sellable)
                 if at and not sellable:
                     reason = reason or "T+1 或红股锁定，当前无可卖数量"
-            price = round_price(op * (D(1) + D(cfg["slippage"]) * (1 if side == "buy" else -1)))
-            price = max(D(rule["tick"]), price)
-            if upper is not None:
+            price = op if price_field == "close" else round_price(op * (D(1) + D(cfg["slippage"]) * (1 if side == "buy" else -1)))
+            if price_field == "open":
+                price = max(D(rule["tick"]), price)
+            if upper is not None and price_field == "open":
                 price = min(price, upper) if side == "buy" else max(price, lower)
             if side == "buy" and not reason:
                 affordable = floor_quantity(cash / (price * (D(1) + D(cfg["commission_rate"]) + D(0 if etf else cfg["transfer_rate"]))), rule)
@@ -533,9 +546,10 @@ def backtest(job):
                         cash += claim["cash"]
                         claim["paid"] = True
                         cashflows.append({"date": pay_date or ex_date, "code": code, "type": "派息到账", "cash": claim["cash"]})
-        if not minute_clock:
+        previous_bars = {c: histories[c][-1] for c in codes}
+        if not minute_clock and not same_close:
             execute({c: bars[c][day] for c in codes}, {c: histories[c][-1] for c in codes}, day)
-        else:
+        elif minute_clock:
             for opened, closed in minute_clock.slots(day):
                 frame = minute_clock.frame(day, closed)
                 opening = {c: {**frame[c], "preclose": bars[c][day]["preclose"], "tradestatus": bars[c][day].get("tradestatus"), "isST": bars[c][day].get("isST")} if frame[c] is not None else None for c in codes}
@@ -549,6 +563,10 @@ def backtest(job):
         for code in codes:
             histories[code].append(bars[code][day])
             histories[code] = histories[code][-daily_lookback:]
+        if same_close:
+            decide(ready_at(day, "d"), day, histories)
+            execute({c: bars[c][day] for c in codes}, previous_bars, day, price_field="close")
+        for code in codes:
             for event in dividends[code]:
                 if event.get("dividRegistDate") == day and quantity(code):
                     key = hashlib.sha256(db.dumps(event).encode()).hexdigest()
@@ -565,7 +583,7 @@ def backtest(job):
         equity.append({"date": day, "nav": cents(nav), "cash": cents(cash), "frozen_cash": D(0), "receivable": cents(receivable()), "value": float(nav / initial),
                        "benchmark": benchmark_by_day[day]["close"] / benchmark_base,
                        "positions": {c: quantity(c) for c in codes}, "sellable": sellable})
-        if frequency == "d":
+        if frequency == "d" and not same_close:
             decide(ready_at(day, "d"), day, histories)
         elif period_clock:
             through = datetime.combine(date.fromisoformat(calendar[index+1]), time(9, 30), ZoneInfo("Asia/Shanghai")) if index+1 < len(calendar) else datetime.combine(date.fromisoformat(end), time.max, ZoneInfo("Asia/Shanghai"))
@@ -579,7 +597,7 @@ def backtest(job):
               "benchmark_type": "价格指数，不包含现金分红", "sampling": "日末净值",
               "signal_frequency": frequency, "signal_events": signal_log,
               "period_validation": {"amount_tolerance_yuan": 1, "amount_differences": period_clock.amount_differences} if period_clock else None,
-              "cash_policy": "下一开盘即时检查现金并结算，待执行目标不预先冻结现金；每日冻结金额为零",
+              "cash_policy": "信号当日收盘即时检查现金并结算；未成交余量当日到期；成交后登记权益及含费用日末净值，每日冻结金额为零" if same_close else "下一开盘即时检查现金并结算，待执行目标不预先冻结现金；每日冻结金额为零",
               "data_version": version, "universe_type": "用户指定固定股票池，不宣称历史全市场无幸存者偏差"}
     if any(rule["kind"] == "etf" for rule in asset_rules.values()):
         result.update(asset_rules=asset_rules, supplemental_actions=run.get("supplemental_actions", []),

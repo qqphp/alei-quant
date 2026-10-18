@@ -5,7 +5,8 @@ from zoneinfo import ZoneInfo
 
 from . import db
 from .code_changes import published_markers
-from .rvc001 import ema, attach_chart_indicator
+from .al001 import ema, attach_signals, attach_chart_indicator
+from .al001_legacy import attach_chart_indicator as attach_legacy_indicator
 
 
 def ready_at(day, frequency):
@@ -39,10 +40,17 @@ def price_series(code, frequency="d", version=None, end=None):
         bar.update(signal_ema3=ema3, signal_ema8=ema8)
         previous_close = bar["close"]
         output.append(bar)
+    attach_signals(output)
     return output
 
 
-def chart(code, frequency, start, end, adjustment, limit=10000, version=None, rvc001_red_exit="pink_or_green"):
+def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
+          al001_red_exit="pink_or_green", al001_formula="reconstructed",
+          *, rvc001_red_exit=None, rvc001_formula=None):
+    if rvc001_red_exit is not None:
+        al001_red_exit = rvc001_red_exit
+    if rvc001_formula is not None:
+        al001_formula = rvc001_formula
     version = db.latest_version() if version is None else version
     data = price_series(code, frequency, version=version, end=end)
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
@@ -50,7 +58,11 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None, rv
     data = [b for b in data if ready_at(b["date"], frequency) <= now]
     if adjustment != "raw" and frequency != "d":
         raise ValueError("其它周期的复权因子对齐尚待验证，目前支持原始行情")
-    attach_chart_indicator(data, start, rvc001_red_exit)
+    indicator_normalization = data[-1]["signal_scale"] if data and frequency == "d" else 1
+    if al001_formula == "legacy":
+        attach_legacy_indicator(data, start, al001_red_exit)
+    else:
+        attach_chart_indicator(data, start, al001_red_exit, indicator_normalization)
     factor_version, factors, factor_dates = None, [], []
     if data and adjustment != "raw":
         coverage = db.one("SELECT id FROM data_batches WHERE method='query_adjust_factor' AND status='published' AND id<=%s "
@@ -70,6 +82,9 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None, rv
                 factor_dates = [row["dividOperateDate"] for row in factors]
     normalization = data[-1]["signal_scale"] if data and adjustment == "forward" else 1
     for bar in data:
+        bar.pop("signal_al001", None)
+        # Compatibility response for clients and frozen reports using the former key.
+        bar["rvc001"] = bar.get("al001")
         if factors:
             factor = float(factors[bisect_right(factor_dates, bar["date"]) - 1][factor_field])
         else:
@@ -98,17 +113,29 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None, rv
     markers = published_markers(code, start, end, version) if frequency == "d" and code == "sz.300114" else []
     if markers:
         price_note += " 2025-02-17 旧代码变更非价格标记已原样保留，未生成该日 OHLC；2025-02-17 起代码为 sz.302132，尚未合并价格或转换回测持仓。"
+    al001_note = (("AL001 新公式：MA5 / 变形振幅8日通道；日线信号使用连续价，副图按结束日最后已完成行情归一为前复权价格，不随主图复权切换。" if frequency == "d" else
+                  "AL001 新公式：MA5 / 变形振幅8日通道，使用本周期原始价格；回测仅支持日线。") +
+                 "红/绿箭头为公式多空转折；实际成交日期和价格按报告冻结的成交模式展示。"
+                 if al001_formula == "reconstructed" else
+                ("AL001 旧公式：日线使用平台连续信号价格，与阿雷红变/绿变策略一致，不随主图复权切换。" if frequency == "d" else
+                 "AL001 旧公式：使用本周期原始信号价格；阿雷红变/绿变回测策略仅支持日线。") +
+                ("红变出场：首次粉K或绿K；绿变出场：首次绿K。" if al001_red_exit == "pink_or_green" else
+                 "旧版红变出场：首次粉K；绿变出场：首次绿K。") +
+                "红箭头为金叉，粉/绿箭头为区间起点空仓后两套规则的出场信号，小标记为原公式死叉；信号不表示已经成交。")
+    rvc001_note = al001_note.replace("AL001 新公式", "RVC001 新公式").replace("AL001 旧公式", "RVC001")
     return {"code": code, "frequency": frequency, "adjustment": adjustment,
             "total": len(selected), "data": selected[-limit:], "truncated": len(selected) > limit,
             "not_ready": not_ready, "non_price_markers": markers,
             "adjustment_source": "official_factors" if factors else "raw" if adjustment == "raw" else "continuous",
             "factor_version": factor_version, "price_note": price_note,
-            "rvc001_red_exit": rvc001_red_exit,
-            "rvc001_note": ("RVC001：日线使用平台连续信号价格，与阿雷红变/绿变策略一致，不随主图复权切换。" if frequency == "d" else
-                            "RVC001：使用本周期原始信号价格；阿雷红变/绿变回测策略仅支持日线。") +
-                           ("红变出场：首次粉K或绿K；绿变出场：首次绿K。" if rvc001_red_exit == "pink_or_green" else
-                            "旧版红变出场：首次粉K；绿变出场：首次绿K。") +
-                           "红箭头为金叉，粉/绿箭头为区间起点空仓后两套规则的出场信号，小标记为原公式死叉；信号不表示已经成交。",
+            "al001_formula": al001_formula,
+            "al001_anchor_date": data[-1]["date"] if data and frequency == "d" and al001_formula == "reconstructed" else None,
+            "al001_red_exit": al001_red_exit,
+            "al001_note": al001_note,
+            "rvc001_formula": al001_formula,
+            "rvc001_anchor_date": data[-1]["date"] if data and frequency == "d" and al001_formula == "reconstructed" else None,
+            "rvc001_red_exit": al001_red_exit,
+            "rvc001_note": rvc001_note,
             "algorithm": price_note + " MACD 12/26/9，柱线为 2*(DIF-DEA)",
             "version": version}
 

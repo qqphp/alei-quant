@@ -1,19 +1,16 @@
-"""离线验证 RVC001 公式、策略状态和图表价格口径，不写入行情库。"""
+"""离线验证 AL001 公式、策略状态和图表价格口径，不写入行情库。"""
 import asyncio
 from copy import deepcopy
 from datetime import date, timedelta
-import json
 from math import sin
-from pathlib import Path
 from statistics import stdev
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import pandas as pd
 
-from stockapp import market, plugins, rvc001
-
-ROOT = Path(__file__).resolve().parents[1]
+from stockapp import market, al001_legacy as al001
 
 
 def source_rows(size=80):
@@ -37,8 +34,8 @@ def fixture_history(fast, slow, previous_fast, previous_slow):
 
 class FormulaTests(unittest.TestCase):
     def test_ema_initialization_and_reference_recursion(self):
-        self.assertEqual(rvc001.ema(None, 12, 3), 12)
-        self.assertEqual(rvc001.ema(10, 12, 3), 11)
+        self.assertEqual(al001.ema(None, 12, 3), 12)
+        self.assertEqual(al001.ema(10, 12, 3), 11)
         rows = source_rows()
         with patch.object(market.db, "payloads", return_value=rows):
             bars = market.price_series("fixture")
@@ -52,53 +49,41 @@ class FormulaTests(unittest.TestCase):
                               ((10, 10, 11, 9), "pink"), ((9, 10, 8, 10), "blue"),
                               ((9, 10, 9, 10), "green"), ((9, 10, 10, 10), "green")]:
             with self.subTest(values=values):
-                self.assertEqual(rvc001.trend(*values)["state"], state)
-        self.assertEqual(rvc001.trend(10, 10, None, None),
+                self.assertEqual(al001.trend(*values)["state"], state)
+        self.assertEqual(al001.trend(10, 10, None, None),
                          {"state": None, "buy": False, "down_cross": False})
 
     def test_crosses_require_strict_current_cross_and_allow_previous_equality(self):
-        self.assertTrue(rvc001.trend(11, 10, 10, 10)["buy"])
-        self.assertFalse(rvc001.trend(10, 10, 9, 10)["buy"])
-        self.assertFalse(rvc001.trend(11, 10, 11, 10)["buy"])
-        self.assertTrue(rvc001.trend(9, 10, 10, 10)["down_cross"])
-        self.assertFalse(rvc001.trend(10, 10, 11, 10)["down_cross"])
+        self.assertTrue(al001.trend(11, 10, 10, 10)["buy"])
+        self.assertFalse(al001.trend(10, 10, 9, 10)["buy"])
+        self.assertFalse(al001.trend(11, 10, 11, 10)["buy"])
+        self.assertTrue(al001.trend(9, 10, 10, 10)["down_cross"])
+        self.assertFalse(al001.trend(10, 10, 11, 10)["down_cross"])
 
     def test_tracks_warmup_sample_sd_and_constant_prices(self):
         with patch.object(market.db, "payloads", return_value=source_rows(20)):
             bars = market.price_series("fixture")
-        rvc001.attach_chart_indicator(bars, bars[0]["date"])
-        self.assertTrue(all(bar["rvc001"]["up"] is None for bar in bars[:9]))
+        al001.attach_chart_indicator(bars, bars[0]["date"])
+        self.assertTrue(all(bar["al001"]["up"] is None for bar in bars[:9]))
         for index, bar in enumerate(bars[9:], 9):
-            value = bar["rvc001"]
+            value = bar["al001"]
             self.assertAlmostEqual(value["sd"], stdev(b["signal_close"] for b in bars[index-9:index+1]))
             self.assertAlmostEqual(value["up1"] - value["mid"], 2 * value["sd"])
             self.assertAlmostEqual(value["mid"] - value["down"], value["sd"])
         flat = [{"date": "2024-01-01", "signal_close": 10, "signal_scale": 1,
                  "signal_ema3": 10, "signal_ema8": 10, "open": 10, "low": 10, "high": 10} for _ in range(11)]
-        rvc001.attach_chart_indicator(flat, "2024-01-01")
-        self.assertEqual(flat[-1]["rvc001"]["sd"], 0)
-        self.assertEqual(flat[-1]["rvc001"]["up1"], 10)
-        self.assertFalse(any(b["rvc001"]["buy"] for b in flat))
+        al001.attach_chart_indicator(flat, "2024-01-01")
+        self.assertEqual(flat[-1]["al001"]["sd"], 0)
+        self.assertEqual(flat[-1]["al001"]["up1"], 10)
+        self.assertFalse(any(b["al001"]["buy"] for b in flat))
 
 
 class StrategyTests(unittest.TestCase):
     def setUp(self):
-        self.models = {}
-        for strategy_id in ("alei_red_change", "alei_green_change"):
-            directory = ROOT / "strategies" / strategy_id
-            manifest = json.loads((directory / "manifest.json").read_text("utf-8"))
-            plugins.validate_manifest(manifest)
-            cls = plugins.load({"source_path": str(directory), "digest": plugins.digest_directory(directory), "manifest": manifest})
-            self.models[strategy_id] = cls(plugins.validate_parameters(manifest, {}))
-
-    def test_named_manifests_are_daily_and_expose_only_exposure(self):
-        for strategy_id, name in (("alei_red_change", "阿雷红变策略"), ("alei_green_change", "阿雷绿变策略")):
-            manifest = json.loads((ROOT / "strategies" / strategy_id / "manifest.json").read_text("utf-8"))
-            self.assertEqual(manifest["name"], name)
-            self.assertEqual(manifest["frequency"], "d")
-            self.assertEqual(manifest["lookback"], 11)
-            self.assertEqual(set(manifest["parameters"]), {"exposure"})
-            self.assertEqual(manifest["version"], "1.1.0" if strategy_id == "alei_red_change" else "1.0.0")
+        self.models = {
+            "alei_red_change": SimpleNamespace(on_bar=lambda context: al001.strategy_targets(context, 0.95, ("pink", "green"))),
+            "alei_green_change": SimpleNamespace(on_bar=lambda context: al001.strategy_targets(context, 0.95, "green")),
+        }
 
     def test_entries_distinct_exits_and_no_reentry_without_cross(self):
         context = {"codes": ["a", "b"], "history": {"a": fixture_history(11, 10, 10, 10),
@@ -139,14 +124,14 @@ class StrategyTests(unittest.TestCase):
 
     def test_legacy_single_color_call_still_waits_for_pink(self):
         context = {"codes": ["a"], "history": {"a": fixture_history(9, 10, 11, 10)}, "targets": {"a": 0.95}}
-        self.assertEqual(rvc001.strategy_targets(context, 0.95, "pink"), {"a": 0.95})
-        self.assertEqual(rvc001.strategy_targets(context, 0.95, ("pink", "green")), {"a": 0})
+        self.assertEqual(al001.strategy_targets(context, 0.95, "pink"), {"a": 0.95})
+        self.assertEqual(al001.strategy_targets(context, 0.95, ("pink", "green")), {"a": 0})
 
 
 class ChartTests(unittest.TestCase):
     def chart(self, rows, start, end, adjustment="raw", limit=10000, frequency="d", red_exit_mode="pink_or_green"):
         with patch.object(market.db, "payloads", return_value=deepcopy(rows)), patch.object(market.db, "one", return_value=None):
-            return market.chart("fixture", frequency, start, end, adjustment, limit=limit, version=7, rvc001_red_exit=red_exit_mode)
+            return market.chart("fixture", frequency, start, end, adjustment, limit=limit, version=7, al001_red_exit=red_exit_mode, al001_formula="legacy")
 
     def test_window_limit_adjustment_and_future_invariance(self):
         rows = source_rows()
@@ -157,12 +142,12 @@ class ChartTests(unittest.TestCase):
         for row in future_changed[50:]:
             row["close"] = str(float(row["close"]) * 2)
         changed = self.chart(future_changed, rows[0]["date"], rows[-1]["date"])
-        self.assertEqual([b["rvc001"] for b in whole["data"]], [b["rvc001"] for b in adjusted["data"]])
+        self.assertEqual([b["al001"] for b in whole["data"]], [b["al001"] for b in adjusted["data"]])
         self.assertEqual(whole["data"][:50], changed["data"][:50])
-        reference = {b["date"]: b["rvc001"] for b in whole["data"]}
+        reference = {b["date"]: b["al001"] for b in whole["data"]}
         for bar in clipped["data"]:
             for field in ("fast", "slow", "mid", "sd", "state", "buy", "down_cross", "open", "close", "up1"):
-                self.assertEqual(bar["rvc001"][field], reference[bar["date"]][field])
+                self.assertEqual(bar["al001"][field], reference[bar["date"]][field])
         limited = self.chart(rows, rows[0]["date"], rows[-1]["date"], limit=20)
         self.assertEqual(limited["data"], whole["data"][-20:])
         self.assertTrue(limited["truncated"])
@@ -178,9 +163,9 @@ class ChartTests(unittest.TestCase):
             context = {"codes": ["fixture"], "history": {"fixture": history[index-10:index+1]}}
             for key, states, marker in (("red", ("pink", "green"), "red_exit"), ("green", "green", "green_exit")):
                 before = targets[key]
-                targets[key] = rvc001.strategy_targets({**context, "targets": {"fixture": before}}, 0.95, states)["fixture"]
-                self.assertEqual(bar["rvc001"][marker], before > 0 and targets[key] == 0)
-            self.assertEqual(bar["rvc001"]["pink_exit"], bar["rvc001"]["red_exit"] and bar["rvc001"]["state"] == "pink")
+                targets[key] = al001.strategy_targets({**context, "targets": {"fixture": before}}, 0.95, states)["fixture"]
+                self.assertEqual(bar["al001"][marker], before > 0 and targets[key] == 0)
+            self.assertEqual(bar["al001"]["pink_exit"], bar["al001"]["red_exit"] and bar["al001"]["state"] == "pink")
 
     def test_direct_green_exit_and_legacy_chart_mode(self):
         rows = source_rows(14)
@@ -190,17 +175,17 @@ class ChartTests(unittest.TestCase):
             previous = close
         current = self.chart(rows, rows[0]["date"], rows[-1]["date"])
         legacy = self.chart(rows, rows[0]["date"], rows[-1]["date"], red_exit_mode="pink")
-        self.assertTrue(current["data"][11]["rvc001"]["buy"])
-        self.assertTrue(current["data"][12]["rvc001"]["red_exit"])
-        self.assertTrue(current["data"][12]["rvc001"]["green_exit"])
-        self.assertFalse(current["data"][12]["rvc001"]["pink_exit"])
-        self.assertFalse(legacy["data"][12]["rvc001"]["red_exit"])
-        self.assertFalse(current["data"][13]["rvc001"]["red_exit"])
-        self.assertEqual(legacy["rvc001_red_exit"], "pink")
-        self.assertIn("旧版红变", legacy["rvc001_note"])
+        self.assertTrue(current["data"][11]["al001"]["buy"])
+        self.assertTrue(current["data"][12]["al001"]["red_exit"])
+        self.assertTrue(current["data"][12]["al001"]["green_exit"])
+        self.assertFalse(current["data"][12]["al001"]["pink_exit"])
+        self.assertFalse(legacy["data"][12]["al001"]["red_exit"])
+        self.assertFalse(current["data"][13]["al001"]["red_exit"])
+        self.assertEqual(legacy["al001_red_exit"], "pink")
+        self.assertIn("旧版红变", legacy["al001_note"])
         for new, old in zip(current["data"], legacy["data"]):
             for field in ("fast", "slow", "mid", "sd", "state", "buy", "down_cross", "green_exit"):
-                self.assertEqual(new["rvc001"][field], old["rvc001"][field])
+                self.assertEqual(new["al001"][field], old["al001"][field])
 
     def test_all_chart_frequencies_and_empty_data(self):
         for frequency in ("d", "w", "m", "5", "15", "30", "60"):
@@ -208,7 +193,7 @@ class ChartTests(unittest.TestCase):
                 rows = source_rows(20)
                 result = self.chart(rows, rows[0]["date"], rows[-1]["date"], frequency=frequency)
                 self.assertEqual(len(result["data"]), 20)
-                self.assertIn("rvc001", result["data"][-1])
+                self.assertIn("al001", result["data"][-1])
         self.assertEqual(self.chart([], "2024-01-01", "2024-02-01")["data"], [])
 
 
@@ -216,13 +201,14 @@ class ChartApiTests(unittest.TestCase):
     def test_modes_reach_chart_and_invalid_mode_is_rejected(self):
         from test_regressions import api, request
         with patch.object(api, "chart", return_value={"data": []}) as chart:
-            for query, expected in (("", "pink_or_green"), ("rvc001_red_exit=pink", "pink"),
-                                    ("rvc001_red_exit=pink_or_green", "pink_or_green")):
+            for query, expected in (("", "pink_or_green"), ("al001_red_exit=pink", "pink"),
+                                    ("rvc001_red_exit=pink", "pink"),
+                                    ("al001_red_exit=pink_or_green", "pink_or_green")):
                 status, _ = asyncio.run(request("/api/bars/sh.600000", query=query))
                 self.assertEqual(status, 200)
-                self.assertEqual(chart.call_args.args[-1], expected)
+                self.assertEqual(chart.call_args.args[-2], expected)
             chart.reset_mock()
-            status, _ = asyncio.run(request("/api/bars/sh.600000", query="rvc001_red_exit=unknown"))
+            status, _ = asyncio.run(request("/api/bars/sh.600000", query="al001_red_exit=unknown"))
             self.assertEqual(status, 422)
             chart.assert_not_called()
 

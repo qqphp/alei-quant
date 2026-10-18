@@ -1,0 +1,116 @@
+{
+  "checked_at": "2026-10-17T23:05:57.929708+08:00",
+  "data_version": 34215,
+  "code": "sh.603833",
+  "start": "2026-07-01",
+  "end": "2026-10-16",
+  "target_values_matched": 20,
+  "screenshot_colors_matched": 72,
+  "independent_pandas_reference_equal": true,
+  "anchor_date": "2026-10-16",
+  "window_and_main_adjustment_invariant": true,
+  "engine_version": "cash-ledger-0.14.0",
+  "strategy_version": "2.0.0",
+  "reports": [
+    {
+      "strategy": "alei_red_change",
+      "run_id": "6fe4c4af-4d5e-45d6-abec-725a9da45f52",
+      "replay_id": "3e643911-b5ab-4575-9075-b500e7ce23a5",
+      "trades": 8,
+      "orders": 8,
+      "metrics": {
+        "fees": 4206.82,
+        "notes": [],
+        "sharpe": -1.103158618523126,
+        "turnover": 7.5620788145966955,
+        "risk_free": 0.02,
+        "volatility": 0.10225580954737638,
+        "trade_count": 8,
+        "max_drawdown": 0.06718001558453723,
+        "total_return": -0.02759981999999994,
+        "annual_return": -0.09331254472336081,
+        "annualization": "252 个交易日；日末净值、样本标准差；换手=双向成交额/平均净资产",
+        "excess_method": "策略区间总收益减价格指数区间总收益；百分点差，不是相对净值比或 alpha",
+        "excess_return": 0.13483227467552217,
+        "benchmark_return": -0.1624320946755221
+      },
+      "signals_and_execution_matched": true,
+      "frozen_replay_and_export_equal": true
+    },
+    {
+      "strategy": "alei_green_change",
+      "run_id": "61af6630-b555-490b-82a9-30d2099580a4",
+      "replay_id": "cf6bc68c-06ea-4d48-8509-7499ec172b84",
+      "trades": 7,
+      "orders": 7,
+      "metrics": {
+        "fees": 3306.74,
+        "notes": [],
+        "sharpe": -0.7121810016617542,
+        "turnover": 6.589996263431934,
+        "risk_free": 0.02,
+        "volatility": 0.23003413525351854,
+        "trade_count": 7,
+        "max_drawdown": 0.16552918397986793,
+        "total_return": -0.04737674000000003,
+        "annual_return": -0.15622989366855344,
+        "annualization": "252 个交易日；日末净值、样本标准差；换手=双向成交额/平均净资产",
+        "excess_method": "策略区间总收益减价格指数区间总收益；百分点差，不是相对净值比或 alpha",
+        "excess_return": 0.11505535467552208,
+        "benchmark_return": -0.1624320946755221
+      },
+      "signals_and_execution_matched": true,
+      "frozen_replay_and_export_equal": true
+    }
+  ],
+  "legacy": [
+    {
+      "key": "v1.1-alei_red_change",
+      "run_id": "3337ff1e-6111-4023-99cf-168c96f4423a",
+      "replay_id": "16bc9031-a06e-4f95-b645-6c7d505d2ac2",
+      "manifest_and_result_equal": true,
+      "legacy_chart_bars_matched": 1710
+    },
+    {
+      "key": "v1.1-alei_green_change",
+      "run_id": "e7b58077-6b52-4593-b826-5fb805577cc6",
+      "replay_id": "a4e6ba59-1f5a-44ea-9df1-9d76f9993a90",
+      "manifest_and_result_equal": true,
+      "legacy_chart_bars_matched": 1710
+    },
+    {
+      "key": "v1.0-alei_red_change",
+      "run_id": "88b8ee20-f903-4f94-aeb9-dcb07e737bcb",
+      "replay_id": "a98ebb1e-20ca-4cbe-96c9-adec458d5b02",
+      "manifest_and_result_equal": true,
+      "legacy_chart_bars_matched": 1710
+    },
+    {
+      "key": "v1.0-alei_green_change",
+      "run_id": "ac4cdfbc-b6d7-40aa-9342-ac74e9a07974",
+      "replay_id": "a3880f97-d1c1-44eb-9481-50bc023b2b6f",
+      "manifest_and_result_equal": true,
+      "legacy_chart_bars_matched": 1710
+    },
+    {
+      "key": "classic",
+      "run_id": "a04ecb13-cddc-4fb8-9f88-baabc2825e38",
+      "replay_id": "b4a1926a-312e-4e7e-9443-85cfedc904be",
+      "manifest_and_result_equal": true,
+      "legacy_chart_bars_matched": 0
+    }
+  ],
+  "models": {
+    "alei_red_change": {
+      "id": "alei_red_change",
+      "version": "2.0.0",
+      "digest": "2954a2572e6653637f3632c174c0805b9f06768984430a6dbfde66f6755d09fa"
+    },
+    "alei_green_change": {
+      "id": "alei_green_change",
+      "version": "2.0.0",
+      "digest": "716edabe8d140f4181737a422f51be41353d1b2be73c422e1f35424e4cd45bdf"
+    }
+  },
+  "formula_sha256": "4793a91616e717b9e22dda6b6bde78b3915e98c0a8304f7b9cabebe6189f8e45"
+}
