@@ -46,5 +46,5 @@ evidence = {'checked_at': datetime.now(timezone.utc).isoformat(), 'data_version'
             'sdk_methods_with_records': sorted(method for method in methods if method in BY_METHOD),
             'non_sdk_published_methods': {method: number for method, number in methods.items() if method not in BY_METHOD},
             'scope': '固定版本、同一只读事务内全部发布源修订，包括SDK及明确标记的正式公告补充。每行按批次原字段顺序重建并重算SHA256，精确保留字符串/空值/税后说明等；不证明源值真伪、首次发布历史、全部经济行情或权益完整。未发布冲突原证据不属于发布源记录，最终恢复另核对批次。'}
-Path('docs/verification-all-source-row-integrity.json').write_text(db.dumps(evidence) + '\n', encoding='utf-8')
+Path('runtime/proofs/verification-all-source-row-integrity.json').write_text(db.dumps(evidence) + '\n', encoding='utf-8')
 print(db.dumps({'verified': True, 'data_version': version, 'source_rows': count, 'datasets': len(datasets)}), flush=True)

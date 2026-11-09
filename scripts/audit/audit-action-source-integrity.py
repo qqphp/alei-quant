@@ -71,5 +71,5 @@ proof = {'checked_at':datetime.now(timezone.utc).isoformat(),'data_version':vers
          'latest_dividend_codes':len(grouped),'merge_compatible_codes':merged,'merge_rejected_codes':rejected,
          'jobs':jobs,'sdk_calls':0,'main_database_writes':0,
          'scope':'同一固定版本只读事务；全部已发布因子/分红源修订按接收字段顺序重算内容摘要，代码/期间相等，保留税后文字变体及精确仅采集版本。批次接收数包含重复，空返回不证明无权益。最新自然键分红仅观察当前合并器的保守拒绝；合并相容不证明真实权益完整、参考除权现金、到账/零碎结算、历史披露时钟或相应证券已可回测。无SDK/主库写入；任务实际状态另列。'}
-Path('docs/verification-action-source-integrity.json').write_text(db.dumps(proof)+'\n',encoding='utf-8')
+Path('runtime/proofs/verification-action-source-integrity.json').write_text(db.dumps(proof)+'\n',encoding='utf-8')
 print(db.dumps({key:proof[key] for key in ('data_version','revision_rows','distinct_codes','published_batches','latest_dividend_codes','merge_rejected_codes','jobs')}))

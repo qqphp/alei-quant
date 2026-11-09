@@ -74,5 +74,5 @@ with db.connect() as conn:
                        'failed_attempt_batches_retained': failed, 'receipts': receipts})
 proof = {'checked_at': datetime.now(timezone.utc).isoformat(), 'data_version': version, 'jobs': checks,
          'scope': '两任务的冻结代码范围生成完整原操作摘要，每个已提交检查点位置对应同任务同方法/完整参数的发布批次，失败尝试保留。请求完成不证明返回的经济行情/权益完整；空结果、代码变更标记及仅采集事件不变成可交易记录。来源回溯成员行情存在性与公司行动边界仍须另审计。只读，无SDK。'}
-Path('docs/verification-collection-operation-coverage.json').write_text(db.dumps(proof), encoding='utf-8')
+Path('runtime/proofs/verification-collection-operation-coverage.json').write_text(db.dumps(proof), encoding='utf-8')
 print(db.dumps({'version': version, 'jobs': [{k:c[k] for k in ('job','processed_by_method','remaining_by_method','all_checkpoint_requests_have_published_receipts')} for c in checks]}))

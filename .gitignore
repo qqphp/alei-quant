@@ -8,3 +8,11 @@ __pycache__/
 .pytest_cache/
 *.log
 
+# docs screenshots / acceptance images - keep out of git
+docs/screenshots/
+docs/screenshots/**
+docs/screenshots/**/*.png
+docs/screenshots/**/*.jpg
+docs/screenshots/**/*.jpeg
+docs/screenshots/**/*.gif
+docs/screenshots/**/*.webp

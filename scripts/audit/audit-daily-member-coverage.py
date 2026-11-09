@@ -8,7 +8,7 @@ from stockapp import db, universe
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--version', type=int)
-parser.add_argument('--output', type=Path, default=Path('docs/verification-daily-member-coverage.json'))
+parser.add_argument('--output', type=Path, default=Path('runtime/proofs/verification-daily-member-coverage.json'))
 arguments = parser.parse_args()
 
 with db.connect() as conn:
