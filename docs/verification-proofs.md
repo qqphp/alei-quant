@@ -1,0 +1,133 @@
+# 验证回执索引（已迁出 docs）
+
+大型 `verification-*.json` 已从 `docs/` 迁到 **`runtime/proofs/`**（该目录已被 `.gitignore` 忽略，避免仓库膨胀）。
+
+内容未删除，仅搬家。本地查看：
+
+```text
+runtime/proofs/verification-*.json
+```
+
+当前共 **119** 个回执文件。
+
+## 文件清单
+
+- [`verification-action-source-integrity.json`](../runtime/proofs/verification-action-source-integrity.json)（273817 bytes）
+- [`verification-active-job-list.json`](../runtime/proofs/verification-active-job-list.json)（461 bytes）
+- [`verification-adjustment-isolation.json`](../runtime/proofs/verification-adjustment-isolation.json)（2034 bytes）
+- [`verification-adjustment-reference.json`](../runtime/proofs/verification-adjustment-reference.json)（10576 bytes）
+- [`verification-al001-v3.json`](../runtime/proofs/verification-al001-v3.json)（4272 bytes）
+- [`verification-all-source-row-integrity.json`](../runtime/proofs/verification-all-source-row-integrity.json)（2977 bytes）
+- [`verification-backtest-resource-baselines.json`](../runtime/proofs/verification-backtest-resource-baselines.json)（1160 bytes）
+- [`verification-bonus-dates.json`](../runtime/proofs/verification-bonus-dates.json)（2145 bytes）
+- [`verification-bonus-ledger.json`](../runtime/proofs/verification-bonus-ledger.json)（4151 bytes）
+- [`verification-bytecode-digest-reproduction.json`](../runtime/proofs/verification-bytecode-digest-reproduction.json)（507 bytes）
+- [`verification-bytecode-package-installation.json`](../runtime/proofs/verification-bytecode-package-installation.json)（1169 bytes）
+- [`verification-cancel.json`](../runtime/proofs/verification-cancel.json)（166 bytes）
+- [`verification-code-change-marker.json`](../runtime/proofs/verification-code-change-marker.json)（3597 bytes）
+- [`verification-collection-fairness.json`](../runtime/proofs/verification-collection-fairness.json)（743419 bytes）
+- [`verification-collection-operation-coverage.json`](../runtime/proofs/verification-collection-operation-coverage.json)（8555144 bytes）
+- [`verification-current-classic-contract.json`](../runtime/proofs/verification-current-classic-contract.json)（624 bytes）
+- [`verification-current-inputs-restore.json`](../runtime/proofs/verification-current-inputs-restore.json)（4570 bytes）
+- [`verification-current-long-classic-performance.json`](../runtime/proofs/verification-current-long-classic-performance.json)（5545 bytes）
+- [`verification-current-model-lifecycle.json`](../runtime/proofs/verification-current-model-lifecycle.json)（1801 bytes）
+- [`verification-current-parameter-research.json`](../runtime/proofs/verification-current-parameter-research.json)（10594 bytes）
+- [`verification-current-query-performance.json`](../runtime/proofs/verification-current-query-performance.json)（1306 bytes）
+- [`verification-daily-member-coverage.json`](../runtime/proofs/verification-daily-member-coverage.json)（98734 bytes）
+- [`verification-daily-member-raw-historical.json`](../runtime/proofs/verification-daily-member-raw-historical.json)（205583 bytes）
+- [`verification-daily-presence-version.json`](../runtime/proofs/verification-daily-presence-version.json)（897 bytes）
+- [`verification-daily-raw-source-audit.json`](../runtime/proofs/verification-daily-raw-source-audit.json)（876 bytes）
+- [`verification-data-fields.json`](../runtime/proofs/verification-data-fields.json)（1494 bytes）
+- [`verification-engine-package.json`](../runtime/proofs/verification-engine-package.json)（1352 bytes）
+- [`verification-etf-api.json`](../runtime/proofs/verification-etf-api.json)（725 bytes）
+- [`verification-etf-ledger.json`](../runtime/proofs/verification-etf-ledger.json)（2482 bytes）
+- [`verification-etf-minutes.json`](../runtime/proofs/verification-etf-minutes.json)（6825 bytes）
+- [`verification-etf-replays.json`](../runtime/proofs/verification-etf-replays.json)（803 bytes）
+- [`verification-etf-restore.json`](../runtime/proofs/verification-etf-restore.json)（792 bytes）
+- [`verification-etf-source.json`](../runtime/proofs/verification-etf-source.json)（7428 bytes）
+- [`verification-failed-source-response.json`](../runtime/proofs/verification-failed-source-response.json)（1335 bytes）
+- [`verification-field-docs-latest-restore.json`](../runtime/proofs/verification-field-docs-latest-restore.json)（3676 bytes）
+- [`verification-filter-export.json`](../runtime/proofs/verification-filter-export.json)（1483 bytes）
+- [`verification-final-runtime-readback.json`](../runtime/proofs/verification-final-runtime-readback.json)（1530 bytes）
+- [`verification-final-source-restore.json`](../runtime/proofs/verification-final-source-restore.json)（214927 bytes）
+- [`verification-financial-families.json`](../runtime/proofs/verification-financial-families.json)（4993 bytes）
+- [`verification-financial-model.json`](../runtime/proofs/verification-financial-model.json)（2514 bytes）
+- [`verification-financial-revision.json`](../runtime/proofs/verification-financial-revision.json)（754 bytes）
+- [`verification-financial.json`](../runtime/proofs/verification-financial.json)（321 bytes）
+- [`verification-growth-boundaries.json`](../runtime/proofs/verification-growth-boundaries.json)（3281 bytes）
+- [`verification-growth-classic-periods.json`](../runtime/proofs/verification-growth-classic-periods.json)（7000 bytes）
+- [`verification-growth-final-regressions.json`](../runtime/proofs/verification-growth-final-regressions.json)（1813 bytes）
+- [`verification-growth-latest-restore.json`](../runtime/proofs/verification-growth-latest-restore.json)（11987 bytes）
+- [`verification-growth-ledger.json`](../runtime/proofs/verification-growth-ledger.json)（12398 bytes）
+- [`verification-growth-minute-ledger.json`](../runtime/proofs/verification-growth-minute-ledger.json)（5239 bytes）
+- [`verification-growth-minute-source.json`](../runtime/proofs/verification-growth-minute-source.json)（23282 bytes）
+- [`verification-growth-mixed.json`](../runtime/proofs/verification-growth-mixed.json)（3360 bytes）
+- [`verification-growth-quality-restore.json`](../runtime/proofs/verification-growth-quality-restore.json)（11987 bytes）
+- [`verification-growth-replays.json`](../runtime/proofs/verification-growth-replays.json)（9476 bytes）
+- [`verification-growth-restore.json`](../runtime/proofs/verification-growth-restore.json)（5081 bytes）
+- [`verification-growth-schema8-restore.json`](../runtime/proofs/verification-growth-schema8-restore.json)（11987 bytes）
+- [`verification-growth-source.json`](../runtime/proofs/verification-growth-source.json)（3152 bytes）
+- [`verification-growth-universe-restore.json`](../runtime/proofs/verification-growth-universe-restore.json)（1103 bytes）
+- [`verification-hechuan-source-revision.json`](../runtime/proofs/verification-hechuan-source-revision.json)（1568 bytes）
+- [`verification-historical-classification.json`](../runtime/proofs/verification-historical-classification.json)（1024 bytes）
+- [`verification-historical-config.json`](../runtime/proofs/verification-historical-config.json)（108675 bytes）
+- [`verification-historical-extra-scope.json`](../runtime/proofs/verification-historical-extra-scope.json)（31802 bytes）
+- [`verification-interface-support.json`](../runtime/proofs/verification-interface-support.json)（10196 bytes）
+- [`verification-jiangbolong-source-precision.json`](../runtime/proofs/verification-jiangbolong-source-precision.json)（8118 bytes）
+- [`verification-job-log-browser.json`](../runtime/proofs/verification-job-log-browser.json)（454 bytes）
+- [`verification-job-log-pagination.json`](../runtime/proofs/verification-job-log-pagination.json)（1057 bytes）
+- [`verification-joint-dividend.json`](../runtime/proofs/verification-joint-dividend.json)（2508 bytes）
+- [`verification-juhe-wording.json`](../runtime/proofs/verification-juhe-wording.json)（2182 bytes）
+- [`verification-latest-delivery-restore.json`](../runtime/proofs/verification-latest-delivery-restore.json)（6649 bytes）
+- [`verification-latest-features-restore.json`](../runtime/proofs/verification-latest-features-restore.json)（9775 bytes）
+- [`verification-ledger.json`](../runtime/proofs/verification-ledger.json)（924 bytes）
+- [`verification-local-delivery-state.json`](../runtime/proofs/verification-local-delivery-state.json)（12454 bytes）
+- [`verification-macro-support.json`](../runtime/proofs/verification-macro-support.json)（2819 bytes）
+- [`verification-market-summary-boundaries.json`](../runtime/proofs/verification-market-summary-boundaries.json)（1219 bytes）
+- [`verification-market-summary.json`](../runtime/proofs/verification-market-summary.json)（2317 bytes）
+- [`verification-memory-limit.json`](../runtime/proofs/verification-memory-limit.json)（881 bytes）
+- [`verification-mindray-dividends.json`](../runtime/proofs/verification-mindray-dividends.json)（8024 bytes）
+- [`verification-minute-backtests.json`](../runtime/proofs/verification-minute-backtests.json)（6798 bytes）
+- [`verification-minute-bonus.json`](../runtime/proofs/verification-minute-bonus.json)（3328 bytes）
+- [`verification-operation-signature-validation.json`](../runtime/proofs/verification-operation-signature-validation.json)（1537 bytes）
+- [`verification-performance-4533mb.json`](../runtime/proofs/verification-performance-4533mb.json)（1932 bytes）
+- [`verification-performance-expanded.json`](../runtime/proofs/verification-performance-expanded.json)（2795 bytes）
+- [`verification-performance.json`](../runtime/proofs/verification-performance.json)（1221 bytes）
+- [`verification-period-backtests.json`](../runtime/proofs/verification-period-backtests.json)（9044 bytes）
+- [`verification-periods.json`](../runtime/proofs/verification-periods.json)（2819 bytes）
+- [`verification-provider-live-publication.json`](../runtime/proofs/verification-provider-live-publication.json)（1452 bytes）
+- [`verification-report-charts.json`](../runtime/proofs/verification-report-charts.json)（12161 bytes）
+- [`verification-required-bar-declaration.json`](../runtime/proofs/verification-required-bar-declaration.json)（10200 bytes）
+- [`verification-required-bar-installation.json`](../runtime/proofs/verification-required-bar-installation.json)（6768 bytes）
+- [`verification-research.json`](../runtime/proofs/verification-research.json)（9019 bytes）
+- [`verification-run-history-browser.json`](../runtime/proofs/verification-run-history-browser.json)（535 bytes）
+- [`verification-run-history-pagination.json`](../runtime/proofs/verification-run-history-pagination.json)（838 bytes）
+- [`verification-rvc001-v1.1.json`](../runtime/proofs/verification-rvc001-v1.1.json)（6798 bytes）
+- [`verification-rvc001-v2.json`](../runtime/proofs/verification-rvc001-v2.json)（4282 bytes）
+- [`verification-rvc001.json`](../runtime/proofs/verification-rvc001.json)（5332 bytes）
+- [`verification-scheduler-catchup.json`](../runtime/proofs/verification-scheduler-catchup.json)（2695 bytes）
+- [`verification-scheduler-restore.json`](../runtime/proofs/verification-scheduler-restore.json)（1060 bytes）
+- [`verification-schema8-features-restore.json`](../runtime/proofs/verification-schema8-features-restore.json)（11949 bytes）
+- [`verification-startup-readiness.json`](../runtime/proofs/verification-startup-readiness.json)（1888 bytes）
+- [`verification-tubao-dividend.json`](../runtime/proofs/verification-tubao-dividend.json)（3119 bytes）
+- [`verification-universe-backfill.json`](../runtime/proofs/verification-universe-backfill.json)（417 bytes）
+- [`verification-universe-coverage.json`](../runtime/proofs/verification-universe-coverage.json)（568 bytes）
+- [`verification-universe-duplicates.json`](../runtime/proofs/verification-universe-duplicates.json)（2044 bytes）
+- [`verification-universe-full-coverage.json`](../runtime/proofs/verification-universe-full-coverage.json)（240356 bytes）
+- [`verification-universe-input-0121.json`](../runtime/proofs/verification-universe-input-0121.json)（7363 bytes）
+- [`verification-universe-input-all-frequencies.json`](../runtime/proofs/verification-universe-input-all-frequencies.json)（7363 bytes）
+- [`verification-universe-input-browser.json`](../runtime/proofs/verification-universe-input-browser.json)（1221 bytes）
+- [`verification-universe-input-full-range-0121.json`](../runtime/proofs/verification-universe-input-full-range-0121.json)（108160 bytes）
+- [`verification-universe-input-full-range.json`](../runtime/proofs/verification-universe-input-full-range.json)（108159 bytes）
+- [`verification-universe-input.json`](../runtime/proofs/verification-universe-input.json)（5134 bytes）
+- [`verification-universe-latest-restore.json`](../runtime/proofs/verification-universe-latest-restore.json)（1267 bytes）
+- [`verification-universe-name-quality.json`](../runtime/proofs/verification-universe-name-quality.json)（1152 bytes）
+- [`verification-universe-quality-fixtures-restore.json`](../runtime/proofs/verification-universe-quality-fixtures-restore.json)（2151 bytes）
+- [`verification-universe-quality-restore.json`](../runtime/proofs/verification-universe-quality-restore.json)（1267 bytes）
+- [`verification-universe-restore.json`](../runtime/proofs/verification-universe-restore.json)（674 bytes）
+- [`verification-universe-revision.json`](../runtime/proofs/verification-universe-revision.json)（456 bytes）
+- [`verification-universe-schema8-restore.json`](../runtime/proofs/verification-universe-schema8-restore.json)（317412 bytes）
+- [`verification-universe.json`](../runtime/proofs/verification-universe.json)（2031 bytes）
+- [`verification-valuation.json`](../runtime/proofs/verification-valuation.json)（18130 bytes）
+- [`verification-wording-boundaries.json`](../runtime/proofs/verification-wording-boundaries.json)（1292 bytes）
+- [`verification-zhongyan-source-revisions.json`](../runtime/proofs/verification-zhongyan-source-revisions.json)（5662 bytes）

@@ -14,7 +14,7 @@
 
 ## 实际证据
 
-见 [验收明细](verification-mindray-dividends.json)。
+见 [验收明细](../runtime/proofs/verification-mindray-dividends.json)。
 
 | 项目 | 2025事件 | 2026事件 |
 |---|---|---|
@@ -33,4 +33,4 @@
 
 ## 采集参数错误提示
 
-本次查证发现，遗漏正式 `arguments` 或接口签名不相容曾导致HTTP500。入口已将签名绑定错误转换为HTTP400，错误方法也拒绝；五种真实HTTP请求均未创建任务，见 [参数验收](verification-operation-signature-validation.json)。没有调用SDK或发布这些错误请求。
+本次查证发现，遗漏正式 `arguments` 或接口签名不相容曾导致HTTP500。入口已将签名绑定错误转换为HTTP400，错误方法也拒绝；五种真实HTTP请求均未创建任务，见 [参数验收](../runtime/proofs/verification-operation-signature-validation.json)。没有调用SDK或发布这些错误请求。

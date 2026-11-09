@@ -29,4 +29,4 @@
 
 这只是当前记录的合并观察，不能证明实际权益完整、历史披露时钟、差异化除权参考金额、送转可卖日期、零碎结算或每只证券已可回测；这些仍受引擎逐运行的资料与交易规则门槛约束。没有据本次审计新增回测资格或自动挑选冲突金额。
 
-完整批次计数、源身份摘要、仅采集版本、逐代码合并结果及任务状态见 [verification-action-source-integrity.json](verification-action-source-integrity.json)，程序为 `scripts/audit-action-source-integrity.py`。本次最终固定版本审计及独立恢复已实际成功，全部发布源记录及失败批次原证据完整列摘要相等，见 [最终源值恢复](verification-final-source-restore.json)。整个平台的验收范围见 [逐项索引](final-scope-audit.md)。
+完整批次计数、源身份摘要、仅采集版本、逐代码合并结果及任务状态见 [verification-action-source-integrity.json](../runtime/proofs/verification-action-source-integrity.json)，程序为 `scripts/audit/audit-action-source-integrity.py`。本次最终固定版本审计及独立恢复已实际成功，全部发布源记录及失败批次原证据完整列摘要相等，见 [最终源值恢复](../runtime/proofs/verification-final-source-restore.json)。整个平台的验收范围见 [逐项索引](final-scope-audit.md)。

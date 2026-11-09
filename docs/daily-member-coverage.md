@@ -29,13 +29,13 @@
 
 审计按互斥事实分类：精确非价格标记、整段请求尚未发布、已发布但本区间无任何价格、已有价格范围之前、之后、中间。最终只出现一项精确非价格标记，其余缺口类别为0；不将未出现的类别视为已完成对应来源边界验收，不按缺口推断上市/退市原因。
 
-逐日、逐代码计数、样例、原整段发布回执和固定任务状态见 [verification-daily-member-coverage.json](verification-daily-member-coverage.json)，程序为 `scripts/audit-daily-member-coverage.py`。总数、逐代码分类及逐日分类内部计数一致；无SDK调用或主库写入。因子、分红和完整请求回执的同版审计也已完成；成功空返回不证明没有公司行动。最终独立恢复的全部源记录、批次及池快照完整列摘要相等，见 [最终源值恢复](verification-final-source-restore.json)。
+逐日、逐代码计数、样例、原整段发布回执和固定任务状态见 [verification-daily-member-coverage.json](../runtime/proofs/verification-daily-member-coverage.json)，程序为 `scripts/audit/audit-daily-member-coverage.py`。总数、逐代码分类及逐日分类内部计数一致；无SDK调用或主库写入。因子、分红和完整请求回执的同版审计也已完成；成功空返回不证明没有公司行动。最终独立恢复的全部源记录、批次及池快照完整列摘要相等，见 [最终源值恢复](../runtime/proofs/verification-final-source-restore.json)。
 
 
 ## 固定版本方法补强
 
-已从最新指针存在性改为原始记录存在性：按原始日线代码/日期去重流式读取，价格首末范围也从固定版本发布记录计算。旧28052版本实际重跑仍为3871264项存在、780755项缺失，与此前记录相等，见 [旧版原始记录审计](verification-daily-member-raw-historical.json)。
+已从最新指针存在性改为原始记录存在性：按原始日线代码/日期去重流式读取，价格首末范围也从固定版本发布记录计算。旧28052版本实际重跑仍为3871264项存在、780755项缺失，与此前记录相等，见 [旧版原始记录审计](../runtime/proofs/verification-daily-member-raw-historical.json)。
 
-独立恢复库已有明确价格修订，事务内临时把一个最新指针推进到旧版本之后：原始旧价格仍存在，而按最新指针过滤会漏报；更新随后回滚并核对原指针完全相等，见 [固定版本边界](verification-daily-presence-version.json)。未向主库或SDK写入。本机总览在同一事务读取最新版本，未据此认定其存在该问题。
+独立恢复库已有明确价格修订，事务内临时把一个最新指针推进到旧版本之后：原始旧价格仍存在，而按最新指针过滤会漏报；更新随后回滚并核对原指针完全相等，见 [固定版本边界](../runtime/proofs/verification-daily-presence-version.json)。未向主库或SDK写入。本机总览在同一事务读取最新版本，未据此认定其存在该问题。
 
-最终四个审计支持共同 `--version`；补充恢复核验脚本 `scripts/verify-final-source-restore.py` 已在33633共同版本实际执行通过：原31346/额外878任务全部完成，主/恢复库全部固定版本源值、批次和池快照相等，当前570日长区间及两个迈瑞报告完整重算相等。
+最终四个审计支持共同 `--version`；补充恢复核验脚本 `scripts/verify/verify-final-source-restore.py` 已在33633共同版本实际执行通过：原31346/额外878任务全部完成，主/恢复库全部固定版本源值、批次和池快照相等，当前570日长区间及两个迈瑞报告完整重算相等。

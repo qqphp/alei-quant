@@ -19,7 +19,7 @@
 
 同参数旧归档运行 `5f560cea…` 使用0.11.1、数据版本4159；新旧完整result仅移除数据版本标记后相等，包括净值、订单、成交、现金流、持仓和信号。没有因原始行数不同而删改旧数据：2023年以后的浦发分红原行5→8、平安9→14，是旧/新自然键下相同内容的重复记录；浦发逐行来源键及摘要已核对。四证券（包括指数基准）的行情/因子数组相等，分红唯一原值及完整合并结果相等，原始数组差异保留。没有把重复分红当成额外派息。
 
-旧运行耗时39.82秒的负载、数据规模和代码版本不同，不能由这两次耗时差断定引擎性能变化。详细输入计数/摘要及新旧结果核对见 [verification-current-long-classic-performance.json](verification-current-long-classic-performance.json)。旧版资源原记录仍保留在 `verification-backtest-resource-baselines.json`。
+旧运行耗时39.82秒的负载、数据规模和代码版本不同，不能由这两次耗时差断定引擎性能变化。详细输入计数/摘要及新旧结果核对见 [verification-current-long-classic-performance.json](../runtime/proofs/verification-current-long-classic-performance.json)。旧版资源原记录仍保留在 `verification-backtest-resource-baselines.json`。
 
 ## 查询基线
 
@@ -34,9 +34,9 @@
 | 历史池分页1000行 | 320.2ms |
 | 910日历史池覆盖摘要 | 195.4ms |
 
-这些数据对应当次环境与版本，不是最新完整采集后的容量保证，见 [verification-current-query-performance.json](verification-current-query-performance.json)。完整910日历史池作为模型组件的资源与来源核对另见[历史池输入](historical-universe-input.md)，不与整场全市场回测内存混用。本轮长区间报告及说明晚于11:05备份，最终恢复须覆盖。
+这些数据对应当次环境与版本，不是最新完整采集后的容量保证，见 [verification-current-query-performance.json](../runtime/proofs/verification-current-query-performance.json)。完整910日历史池作为模型组件的资源与来源核对另见[历史池输入](historical-universe-input.md)，不与整场全市场回测内存混用。本轮长区间报告及说明晚于11:05备份，最终恢复须覆盖。
 
 
 ## 最终固定版本的只读查询
 
-33633版本、主库8569681599字节，最终八项HTTP一次读取成功；列表250毫秒、PE筛选140毫秒、十年日线625毫秒、分钟641毫秒、历史池首屏406毫秒、区间覆盖203毫秒。单次观测不是中位值或并发压测，详细路由与实际行数见[最终服务读取](verification-final-runtime-readback.json)。
+33633版本、主库8569681599字节，最终八项HTTP一次读取成功；列表250毫秒、PE筛选140毫秒、十年日线625毫秒、分钟641毫秒、历史池首屏406毫秒、区间覆盖203毫秒。单次观测不是中位值或并发压测，详细路由与实际行数见[最终服务读取](../runtime/proofs/verification-final-runtime-readback.json)。

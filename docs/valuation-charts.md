@@ -12,4 +12,4 @@
 - 固定版本 21328，八证券、三种价格展示共 24 个视图，5647 条唯一日线来源。四字段全部 67764 个点与原始行数值及日期逐项相等。实际编译执行前端辅助函数，另核对空串、非法值、零、负数和空序列；源/API 核对零 SDK 调用与主库写入。
 - 浏览器实际选择四种估值，浦发银行 910 点；前复权价格下比值不变，周线恢复成交量并禁用四选项。TypeScript 与生产构建通过，既有大包提示保留。
 
-证据：[verification-valuation.json](verification-valuation.json)。页面：[估值截图](screenshots/valuation-pe.png)。
+证据：[verification-valuation.json](../runtime/proofs/verification-valuation.json)。页面：[估值截图](screenshots/valuation-pe.png)。

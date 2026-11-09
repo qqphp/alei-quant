@@ -65,16 +65,16 @@
 
 | 范围 | 证据 | 实际证明 |
 | --- | --- | --- |
-| 22 个真实单证券日线案例 | [日线账本](verification-growth-ledger.json) | 1,398 日末状态、85 笔成交；最低数量、201/299、部分零股、预算、单笔上限、分红及两板各 631 日经典策略 |
-| 主板/科创/创业混合账户 | [混合账本](verification-growth-mixed.json) | 638 日末状态、93 笔成交；共用一份现金、三股目标与权益独立核算 |
-| 旧版本与补充检查 | [归档重算](verification-growth-replays.json) | 7 组完整结果相等，24 个真实案例补充参考价检查前后完整结果相等 |
-| 最终源码兼容 | [最终代码重算](verification-growth-final-regressions.json) | 旧日线、财务、ETF 与三个板块案例使用最终源码，六组完整结果相等 |
-| ST / IPO / 未知事件 | [独立副本边界](verification-growth-boundaries.json) | 192 分钟状态；构造 ST 50 万、T+1、跨周末前五日及第六日、空仓未知参考价、错误 tick、未知更正拒绝 |
-| 两板四频率真实分钟 | [分钟账本](verification-growth-minute-ledger.json) | 新样本全部状态与成交核算；旧样本八次拒绝保留 |
-| 聚和原始变体及现金 | [真实源与账本](verification-juhe-wording.json) | 原失败记录与 HTTP/CSV 全字段一致、重复零新值、一次 78.15 元与 0.413 参考价 |
-| 文字范围冲突 | [独立副本源响应](verification-wording-boundaries.json) | 只文字变体可发布；不同税前、派息日、送股失败且零源行发布 |
-| 采集任务公平性 | [调度证据](verification-collection-fairness.json) | 原任务分段轮转，小样本完成，旧任务继续；不宣称硬性延迟上限 |
-| 新版备份与恢复 | [十二案例重算](verification-growth-restore.json)、[历史池 HTTP](verification-growth-universe-restore.json) | 独立恢复库完整结果相等、16 份规则/公告原件摘要一致；历史池四日 21,789 条分页/CSV 与固定版本相同 |
+| 22 个真实单证券日线案例 | [日线账本](../runtime/proofs/verification-growth-ledger.json) | 1,398 日末状态、85 笔成交；最低数量、201/299、部分零股、预算、单笔上限、分红及两板各 631 日经典策略 |
+| 主板/科创/创业混合账户 | [混合账本](../runtime/proofs/verification-growth-mixed.json) | 638 日末状态、93 笔成交；共用一份现金、三股目标与权益独立核算 |
+| 旧版本与补充检查 | [归档重算](../runtime/proofs/verification-growth-replays.json) | 7 组完整结果相等，24 个真实案例补充参考价检查前后完整结果相等 |
+| 最终源码兼容 | [最终代码重算](../runtime/proofs/verification-growth-final-regressions.json) | 旧日线、财务、ETF 与三个板块案例使用最终源码，六组完整结果相等 |
+| ST / IPO / 未知事件 | [独立副本边界](../runtime/proofs/verification-growth-boundaries.json) | 192 分钟状态；构造 ST 50 万、T+1、跨周末前五日及第六日、空仓未知参考价、错误 tick、未知更正拒绝 |
+| 两板四频率真实分钟 | [分钟账本](../runtime/proofs/verification-growth-minute-ledger.json) | 新样本全部状态与成交核算；旧样本八次拒绝保留 |
+| 聚和原始变体及现金 | [真实源与账本](../runtime/proofs/verification-juhe-wording.json) | 原失败记录与 HTTP/CSV 全字段一致、重复零新值、一次 78.15 元与 0.413 参考价 |
+| 文字范围冲突 | [独立副本源响应](../runtime/proofs/verification-wording-boundaries.json) | 只文字变体可发布；不同税前、派息日、送股失败且零源行发布 |
+| 采集任务公平性 | [调度证据](../runtime/proofs/verification-collection-fairness.json) | 原任务分段轮转，小样本完成，旧任务继续；不宣称硬性延迟上限 |
+| 新版备份与恢复 | [十二案例重算](../runtime/proofs/verification-growth-restore.json)、[历史池 HTTP](../runtime/proofs/verification-growth-universe-restore.json) | 独立恢复库完整结果相等、16 份规则/公告原件摘要一致；历史池四日 21,789 条分页/CSV 与固定版本相同 |
 
 副本构造场景不是真实 IPO/ST 成交。验收模型明确标为功能样例，使用后停用，不改变经典 SMA 默认策略。全市场多年行情及逐日证券池回填仍在进行；固定证券池报告不宣称无幸存者偏差。容量、更多特殊公司行动及跨分红分钟仍需扩大验证。
 
@@ -85,9 +85,9 @@
 长窗口任务 `e59fbd6e…` 后续 12 项采集完成并启动原经典模型：两板 2026 年 9 月至 10 月四频率分钟，以及 2024-04-01 起周/月。原分钟与周线清单 lookback=61、月线 lookback=13，参数与模型未缩短。特锐德四频率经典与两板周/月已完成下述独立账本验收；禾川更长窗口四项因 2026-08-27 或 09-07 分钟 open 与日线不同而停止。这说明三日功能样本不能代表整月分钟都可用。周/月与上述新增案例在该备份之后，未由这次十二案例恢复证明覆盖。
 ## 长窗口经典模型补充验收
 
-原安装清单的分钟/周线预热 61 根、月线 13 根保持。两板周/月线从 2024-04-01 至 2026-10-09、特锐德四频率分钟从 2026-09-01 至 10-09，八项真实运行共独立核对 2532 日末状态、1748 分钟状态和 70 笔成交，见 [经典周期证据](verification-growth-classic-periods.json)。周线在周六 17:30、月线在次月首日 17:30 进入窗口，下一交易日开盘执行；不能把周期结束日直接当作已知信号时刻。
+原安装清单的分钟/周线预热 61 根、月线 13 根保持。两板周/月线从 2024-04-01 至 2026-10-09、特锐德四频率分钟从 2026-09-01 至 10-09，八项真实运行共独立核对 2532 日末状态、1748 分钟状态和 70 笔成交，见 [经典周期证据](../runtime/proofs/verification-growth-classic-periods.json)。周线在周六 17:30、月线在次月首日 17:30 进入窗口，下一交易日开盘执行；不能把周期结束日直接当作已知信号时刻。
 
 禾川相同长窗口的四种分钟均因源首开盘与日线冲突而失败，没有有效结果。此前三日功能样例成功不能代表整月输入可用，也不能用缩短窗口或放宽校验替换失败事实。上述新增输入和证据在 23:40 恢复快照之后。
 
-后续 `runtime/backups/20261011-003124-293480` 已在独立库恢复：快照版本 17638，20 项原归档及九项备份当前程序重算完整结果相同，含上述八项经典周期/分钟。八个后台文件及 24 份来源文件摘要相符，见 [最新恢复证据](verification-growth-quality-restore.json)。[历史池恢复](verification-universe-quality-restore.json)也核对新增空名称质量信息。恢复副本随后含明确标记的构造源场景，主库未写入模拟值；最后证据及本文注记在这次备份之后。
+后续 `runtime/backups/20261011-003124-293480` 已在独立库恢复：快照版本 17638，20 项原归档及九项备份当前程序重算完整结果相同，含上述八项经典周期/分钟。八个后台文件及 24 份来源文件摘要相符，见 [最新恢复证据](../runtime/proofs/verification-growth-quality-restore.json)。[历史池恢复](../runtime/proofs/verification-universe-quality-restore.json)也核对新增空名称质量信息。恢复副本随后含明确标记的构造源场景，主库未写入模拟值；最后证据及本文注记在这次备份之后。
 

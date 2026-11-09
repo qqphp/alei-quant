@@ -49,11 +49,11 @@ $env:PYTHONPATH = "$PWD\backend"
 
 ## 实际验收
 
-- 日线五个场景 197 个日末状态、26 笔成交，独立核对现金/应收/数量/可卖/费用和均线目标；股票 570 日及财务 87 日旧输入完整结果相等。[日线证据](verification-etf-ledger.json)。
-- 旧收盘及新规则区间、四频率共 1,976 个分钟状态、104 个日末状态、60 笔成交和 26 个 T+1 拒绝，独立核对；初次失败记录保留。[分钟证据](verification-etf-minutes.json)。
+- 日线五个场景 197 个日末状态、26 笔成交，独立核对现金/应收/数量/可卖/费用和均线目标；股票 570 日及财务 87 日旧输入完整结果相等。[日线证据](../runtime/proofs/verification-etf-ledger.json)。
+- 旧收盘及新规则区间、四频率共 1,976 个分钟状态、104 个日末状态、60 笔成交和 26 个 T+1 拒绝，独立核对；初次失败记录保留。[分钟证据](../runtime/proofs/verification-etf-minutes.json)。
 - 经典日线两只固定池、2026-03-02 至 10-09、10/30 参数，149 日、18 笔成交，总收益约 -5.98%。这是功能例，不是策略有效性证明或参数推荐。
-- 四个日线/分钟原归档重算的完整结果严格相等。[重算证据](verification-etf-replays.json)。
-- 备份 `runtime/backups/20261010-150920-233570` 已恢复到独立验证库；官方公告版本 8773、原件摘要、日线分红与旧规则分钟重算保持一致，新规则分钟也由恢复程序完成重算。[恢复证据](verification-etf-restore.json)。最后的公告中文列名与 CSV 字段/零值导出修复在该快照之后。
-- HTTP 拒绝未知 ETF 和超出核验区间的请求，不创建运行；固定版本公告 CSV 全字段及数值零保持。[接口证据](verification-etf-api.json)。
+- 四个日线/分钟原归档重算的完整结果严格相等。[重算证据](../runtime/proofs/verification-etf-replays.json)。
+- 备份 `runtime/backups/20261010-150920-233570` 已恢复到独立验证库；官方公告版本 8773、原件摘要、日线分红与旧规则分钟重算保持一致，新规则分钟也由恢复程序完成重算。[恢复证据](../runtime/proofs/verification-etf-restore.json)。最后的公告中文列名与 CSV 字段/零值导出修复在该快照之后。
+- HTTP 拒绝未知 ETF 和超出核验区间的请求，不创建运行；固定版本公告 CSV 全字段及数值零保持。[接口证据](../runtime/proofs/verification-etf-api.json)。
 
 周/月 ETF 预热与官方周期、其它类别、更多公告/份额折算及更长区间仍需验证。本次交付不是整体计划完成。

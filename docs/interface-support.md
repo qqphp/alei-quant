@@ -23,4 +23,4 @@
 | 八个财务方法 | 声明后按公告时钟与固定版本读取；快报取公告/更新较晚日期，来源覆盖不足拒绝；不保证首次发布原版 |
 | 五个宏观方法 | 全量浏览/导出和字段覆盖说明；利率/准备金日期、陈旧覆盖与货币历史修订不满足可靠历史输入，当前拒绝宏观模型声明 |
 
-每方法清单及真实统计核对见 [verification-interface-support.json](verification-interface-support.json)。26 方法全部方法批次和数据集统计与独立原始 SQL 相等；空返回/未采集状态只在内存验收。零 SDK 与主库写入。浏览器实见 26 行、展开用途及来源边界，控制台 error/warn 为空；[截图](screenshots/interface-support.png)。
+每方法清单及真实统计核对见 [verification-interface-support.json](../runtime/proofs/verification-interface-support.json)。26 方法全部方法批次和数据集统计与独立原始 SQL 相等；空返回/未采集状态只在内存验收。零 SDK 与主库写入。浏览器实见 26 行、展开用途及来源边界，控制台 error/warn 为空；[截图](screenshots/interface-support.png)。

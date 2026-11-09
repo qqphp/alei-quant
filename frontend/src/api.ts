@@ -9,9 +9,32 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown)
   } catch {
     throw new Error('本机服务暂时未响应，请确认后台运行后重试。')
   }
-  const value = await response.json()
-  if (!response.ok) throw new Error(typeof value.detail === 'string' ? value.detail : JSON.stringify(value.detail ?? value))
-  return value
+  const raw = await response.text()
+  const contentType = response.headers.get('content-type') || ''
+  let value: any = null
+  if (raw) {
+    const looksJson = contentType.includes('application/json') || /^\s*[{\[]/.test(raw)
+    if (looksJson) {
+      try {
+        value = JSON.parse(raw)
+      } catch {
+        throw new Error(response.ok
+          ? '服务返回了无法解析的 JSON。'
+          : `服务错误（HTTP ${response.status}）：${raw.slice(0, 200)}`)
+      }
+    } else if (!response.ok) {
+      throw new Error(`服务错误（HTTP ${response.status}）：${raw.slice(0, 200)}`)
+    } else {
+      throw new Error('服务返回了非 JSON 响应，请检查后台日志。')
+    }
+  } else if (!response.ok) {
+    throw new Error(`服务错误（HTTP ${response.status}），无详细说明。`)
+  }
+  if (!response.ok) {
+    const detail = value?.detail
+    throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail ?? value ?? raw))
+  }
+  return value as T
 }
 
 export const number = (value: unknown, digits = 2) => value === '' || value === null || value === undefined ? '—' : Number(value).toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits })

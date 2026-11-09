@@ -47,6 +47,7 @@ def price_series(code, frequency="d", version=None, end=None):
 def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
           al001_red_exit="pink_or_green", al001_formula="reconstructed",
           *, rvc001_red_exit=None, rvc001_formula=None):
+    # Legacy query aliases: map former RVC001 names onto AL001 internals only.
     if rvc001_red_exit is not None:
         al001_red_exit = rvc001_red_exit
     if rvc001_formula is not None:
@@ -83,7 +84,7 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
     normalization = data[-1]["signal_scale"] if data and adjustment == "forward" else 1
     for bar in data:
         bar.pop("signal_al001", None)
-        # Compatibility response for clients and frozen reports using the former key.
+        # Legacy alias: prefer al001; keep rvc001 mirror for old clients/reports.
         bar["rvc001"] = bar.get("al001")
         if factors:
             factor = float(factors[bisect_right(factor_dates, bar["date"]) - 1][factor_field])
@@ -122,6 +123,8 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
                 ("红变出场：首次粉K或绿K；绿变出场：首次绿K。" if al001_red_exit == "pink_or_green" else
                  "旧版红变出场：首次粉K；绿变出场：首次绿K。") +
                 "红箭头为金叉，粉/绿箭头为区间起点空仓后两套规则的出场信号，小标记为原公式死叉；信号不表示已经成交。")
+    # Compatibility mirrors for frozen clients/reports that still read rvc001_* keys.
+    al001_anchor = data[-1]["date"] if data and frequency == "d" and al001_formula == "reconstructed" else None
     rvc001_note = al001_note.replace("AL001 新公式", "RVC001 新公式").replace("AL001 旧公式", "RVC001")
     return {"code": code, "frequency": frequency, "adjustment": adjustment,
             "total": len(selected), "data": selected[-limit:], "truncated": len(selected) > limit,
@@ -129,11 +132,11 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
             "adjustment_source": "official_factors" if factors else "raw" if adjustment == "raw" else "continuous",
             "factor_version": factor_version, "price_note": price_note,
             "al001_formula": al001_formula,
-            "al001_anchor_date": data[-1]["date"] if data and frequency == "d" and al001_formula == "reconstructed" else None,
+            "al001_anchor_date": al001_anchor,
             "al001_red_exit": al001_red_exit,
             "al001_note": al001_note,
             "rvc001_formula": al001_formula,
-            "rvc001_anchor_date": data[-1]["date"] if data and frequency == "d" and al001_formula == "reconstructed" else None,
+            "rvc001_anchor_date": al001_anchor,
             "rvc001_red_exit": al001_red_exit,
             "rvc001_note": rvc001_note,
             "algorithm": price_note + " MACD 12/26/9，柱线为 2*(DIF-DEA)",

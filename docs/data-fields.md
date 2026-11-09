@@ -9,4 +9,4 @@
 
 19 份本轮官网正文与摘要保存在 [来源清单](research/field-docs/sources.json)，通过官网实际使用的 POST 入口读取；此前股票 K 线正文亦已保存。交易日历与指定日证券池同属官方 `StockBasicInfoAPI.md`，已修正目录原先的泛用 API 介绍链接。
 
-真实四类资料 484 行的固定版本 HTTP/完整 CSV 与 PostgreSQL 原值核对见 [字段验收证据](verification-data-fields.json)，实际页面见 [财务字段说明](screenshots/data-field-glossary.png)与[宏观未知单位](screenshots/macro-raw-unit-glossary.png)。源缺少的单位、发布日期和首次发布原版不能由标签补造。
+真实四类资料 484 行的固定版本 HTTP/完整 CSV 与 PostgreSQL 原值核对见 [字段验收证据](../runtime/proofs/verification-data-fields.json)，实际页面见 [财务字段说明](screenshots/data-field-glossary.png)与[宏观未知单位](screenshots/macro-raw-unit-glossary.png)。源缺少的单位、发布日期和首次发布原版不能由标签补造。

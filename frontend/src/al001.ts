@@ -1,6 +1,16 @@
 import type { SeriesOption } from 'echarts'
 import { number } from './api'
 import { al001LegacySeries as legacySeries, al001LegacyTooltip as legacyTooltip, type Al001LegacyBar as LegacyBar } from './al001Legacy'
+import {
+  AL001_ARROW as arrow,
+  AL001_TRACKS as tracks,
+  greenExitName,
+  reportFormula,
+  reportRedExitMode,
+  reportStrategyExits,
+} from './al001Shared'
+
+export { reportFormula, reportRedExitMode, reportStrategyExits }
 
 type State = 'red' | 'pink' | 'blue' | 'green'
 type Indicator = {
@@ -14,24 +24,10 @@ type Indicator = {
 export type Al001Bar = { open: number; close: number; low: number; high: number; al001: Indicator }
 export const al001Colors = { red: '#ff0000', pink: '#ff80ff', blue: '#0080ff', green: '#00ff00' }
 const stateNames = { red: '红K · 多头阳实体', pink: '粉K · 多头阴实体', blue: '蓝K · 空头阳实体', green: '绿K · 空头阴实体' }
-const arrow = 'path://M0,-8L-6,0L-2,0L-2,8L2,8L2,0L6,0Z'
-const tracks = ['up', 'down', 'up1', 'down1'] as const
 
-function greenExitName(value: Indicator) {
-  return [value.red_exit && value.state === 'green' ? '阿雷红变' : '', value.green_exit ? '阿雷绿变' : ''].filter(Boolean).join('、')
-}
 
-export function reportRedExitMode(engineVersion: string) {
-  return engineVersion === 'cash-ledger-0.13.0' ? 'pink' : 'pink_or_green'
-}
 
-export function reportFormula(manifest: { al001_formula?: string; rvc001_formula?: string }) {
-  return (manifest.al001_formula ?? manifest.rvc001_formula) === 'reconstructed' ? 'reconstructed' : 'legacy'
-}
 
-export function reportStrategyExits(manifest: { al001_formula?: string; rvc001_formula?: string; execution_timing?: string }) {
-  return reportFormula(manifest) === 'reconstructed' && manifest.execution_timing === undefined
-}
 
 export function al001Series(bars: Al001Bar[], dates: string[], digits: number, showStrategyExits = false): SeriesOption[] {
   if (bars.length && bars[0].al001.formula !== 'reconstructed') return legacySeries(bars as LegacyBar[], dates, digits)

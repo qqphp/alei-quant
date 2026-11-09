@@ -1,5 +1,13 @@
 import type { SeriesOption } from 'echarts'
 import { number } from './api'
+import {
+  AL001_ARROW as arrow,
+  AL001_TRACKS as tracks,
+  greenExitName,
+  reportRedExitMode,
+} from './al001Shared'
+
+export { reportRedExitMode }
 
 type State = 'red' | 'pink' | 'blue' | 'green'
 type Indicator = {
@@ -11,16 +19,8 @@ type Indicator = {
 export type Al001LegacyBar = { open: number; close: number; low: number; high: number; al001: Indicator }
 export const al001Colors = { red: '#ff0000', pink: '#ff66ff', blue: '#0088ff', green: '#00ff00' }
 const stateNames = { red: '红K · 多头增强', pink: '粉K · 多头减弱', blue: '蓝K · 空头减弱', green: '绿K · 空头增强' }
-const arrow = 'path://M0,-8L-6,0L-2,0L-2,8L2,8L2,0L6,0Z'
-const tracks = ['up', 'down', 'up1', 'down1'] as const
 
-function greenExitName(value: Indicator) {
-  return [value.red_exit && value.state === 'green' ? '阿雷红变' : '', value.green_exit ? '阿雷绿变' : ''].filter(Boolean).join('、')
-}
 
-export function reportRedExitMode(engineVersion: string) {
-  return engineVersion === 'cash-ledger-0.13.0' ? 'pink' : 'pink_or_green'
-}
 
 export function al001LegacySeries(bars: Al001LegacyBar[], dates: string[], digits: number): SeriesOption[] {
   const points: any[] = []

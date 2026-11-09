@@ -129,8 +129,8 @@ class ArchiveTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "source"
             source.mkdir()
-            (source / "manifest.json").write_bytes((ROOT / "strategies/ma_cross/manifest.json").read_bytes())
-            (source / "strategy.py").write_bytes((ROOT / "strategies/ma_cross/strategy.py").read_bytes())
+            (source / "manifest.json").write_bytes((ROOT / "strategies/alei_red_change/manifest.json").read_bytes())
+            (source / "strategy.py").write_bytes((ROOT / "strategies/alei_red_change/strategy.py").read_bytes())
             barrier = threading.Barrier(2)
             original = plugins.shutil.copytree
 
@@ -188,7 +188,7 @@ class ArchiveTests(unittest.TestCase):
 
 class ExperimentTests(unittest.TestCase):
     def test_all_stage_bounds_checked_before_persistence(self):
-        manifest = json.loads((ROOT / "strategies/ma_cross/manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((ROOT / "strategies/alei_red_change/manifest.json").read_text(encoding="utf-8"))
         intervals = {"train": {"start": "2026-01-05", "end": "2026-03-31"},
                      "validation": {"start": "2026-04-01", "end": "2026-06-30"},
                      "out_of_sample": {"start": "2026-07-01", "end": "2026-10-09"}}
@@ -228,7 +228,7 @@ class ApiTests(unittest.TestCase):
                 status, raw = asyncio.run(request("/api/strategies/install", "POST", {"path": str(path)}))
                 self.assertEqual(status, 400)
                 self.assertIn(detail, json.loads(raw)["detail"])
-            (root / "manifest.json").write_bytes((ROOT / "strategies/ma_cross/manifest.json").read_bytes())
+            (root / "manifest.json").write_bytes((ROOT / "strategies/alei_red_change/manifest.json").read_bytes())
             status, raw = asyncio.run(request("/api/strategies/install", "POST", {"path": str(root)}))
             self.assertEqual(status, 400)
             self.assertIn("strategy.py", json.loads(raw)["detail"])
