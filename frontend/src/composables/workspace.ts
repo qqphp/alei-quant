@@ -6,11 +6,11 @@ import { drawdowns, tradeMarkers } from '../report-charts'
 import { valuationFields, valuationSeries } from '../valuation'
 import { al001Series, al001Tooltip, reportRedExitMode, reportFormula, reportStrategyExits } from '../al001'
 
-export type Tab = 'market' | 'research' | 'strategies' | 'data'
+export type Tab = 'market' | 'research' | 'strategies' | 'screener' | 'data'
 
 export function createWorkspace() {
 const tab = ref<Tab>('market')
-const tabs = [{ id: 'market', label: '市场行情' }, { id: 'research', label: '回测研究' }, { id: 'strategies', label: '策略模型' }, { id: 'data', label: '数据中心' }] as const
+const tabs = [{ id: 'market', label: '市场行情' }, { id: 'research', label: '回测研究' }, { id: 'strategies', label: '策略模型' }, { id: 'screener', label: '股票筛选' }, { id: 'data', label: '数据中心' }] as const
 const error = ref(''), notice = ref(''), busy = ref(false), health = ref<any>(null), overview = ref<any>({ datasets: [], indices: [], usage: [] })
 const instruments = ref<any[]>([]), total = ref(0), page = ref(1), query = ref(''), instrumentType = ref('1'), withBars = ref(true), watchOnly = ref(false)
 const sort = ref('code'), direction = ref('asc'), selected = ref<any>(null), detail = ref<any>(null), priceData = ref<any>({ data: [] })

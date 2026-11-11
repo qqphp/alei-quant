@@ -1,4 +1,4 @@
-"""FastAPI 应用入口：中间件、路由挂载与静态前端。
+﻿"""FastAPI 应用入口：中间件、路由挂载与静态前端。
 
 为兼容现有单测对 stockapp.api 的属性补丁/直接调用，保留少量 re-export。
 """
@@ -14,7 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from . import db, universe
 from .config import ROOT, settings
 from .market import chart
-from .routes import sync, universe as universe_routes, system, market, data, jobs, strategies, backtests
+from .routes import sync, universe as universe_routes, system, market, data, jobs, strategies, backtests, screener
 from .routes.models import (
     CollectRequest,
     BacktestRequest,
@@ -54,9 +54,10 @@ async def invalid_input(_request, exc):
     return JSONResponse({"detail": str(exc)}, status_code=400)
 
 
-for module in (sync, universe_routes, system, market, data, jobs, strategies, backtests):
+for module in (sync, universe_routes, system, market, data, jobs, strategies, backtests, screener):
     app.include_router(module.router, prefix="/api")
 
 
 if (ROOT / "frontend" / "dist").exists():
     app.mount("/", StaticFiles(directory=ROOT / "frontend" / "dist", html=True), name="web")
+

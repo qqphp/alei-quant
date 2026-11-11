@@ -4,6 +4,7 @@ import { Activity, RefreshCw, X } from '@lucide/vue'
 import MarketView from './views/MarketView.vue'
 import ResearchView from './views/ResearchView.vue'
 import StrategiesView from './views/StrategiesView.vue'
+import ScreenerView from './views/ScreenerView.vue'
 import DataView from './views/DataView.vue'
 import { createWorkspace, WorkspaceKey } from './composables/workspace'
 
@@ -39,6 +40,7 @@ const {
       <MarketView v-if="tab === 'market'" />
       <ResearchView v-if="tab === 'research'" />
       <StrategiesView v-if="tab === 'strategies'" />
+      <ScreenerView v-if="tab === 'screener'" />
       <DataView v-if="tab === 'data'" />
 </main><footer><span><i></i>数据保存在本机 · PostgreSQL</span><span>BaoStock 历史数据 · 不提供实时行情 / 实盘下单</span><span>阿雷量化 / 研究工作台</span></footer>
   </div>
