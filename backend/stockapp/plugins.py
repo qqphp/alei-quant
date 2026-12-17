@@ -94,7 +94,7 @@ def read_source_file(file):
         raise ValueError(f"无法读取策略文件 {file.name}，请检查文件是否存在及读取权限") from exc
 
 
-def install(directory):
+def install(directory, *, allowed_ids=None):
     try:
         source = Path(directory).resolve()
         if not source.is_dir():
@@ -109,6 +109,8 @@ def install(directory):
             raise ValueError(f"清单缺少 {key}")
     if any(not isinstance(manifest[key], str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", manifest[key]) for key in ("id", "version")):
         raise ValueError("模型 ID/版本只能使用字母、数字、点、下划线或横线")
+    if allowed_ids is not None and manifest["id"] not in allowed_ids:
+        raise ValueError("不支持此模型。可安装的模型 ID 为 " + "、".join(allowed_ids))
     validate_manifest(manifest)
     if not isinstance(manifest["entrypoint"], str) or manifest["entrypoint"].count(":") != 1:
         raise ValueError("入口格式必须为 strategy.py:Strategy")

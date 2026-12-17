@@ -55,6 +55,7 @@ def bars(
     al001_formula: Literal["legacy", "reconstructed"] | None = None,
     rvc001_red_exit: Literal["pink", "pink_or_green"] | None = None,
     rvc001_formula: Literal["legacy", "reconstructed"] | None = None,
+    compact: bool = False,
 ):
     from stockapp import api as api_mod
 
@@ -64,7 +65,14 @@ def bars(
     # Prefer AL001 query params; former rvc001_* names remain accepted aliases.
     red_exit = al001_red_exit or rvc001_red_exit or "pink_or_green"
     formula = al001_formula or rvc001_formula or "reconstructed"
-    return api_mod.chart(code, frequency, str(start), str(end), adjustment, limit, version, red_exit, formula)
+    if start > end:
+        raise ValueError("起始日期不得晚于截止日期")
+    result = api_mod.chart(code, frequency, str(start), str(end), adjustment, limit, version, red_exit, formula)
+    if compact:
+        fields = {"date", "time", "open", "high", "low", "close", "volume", "ma10", "ma30", "macd", "dif", "dea",
+                  "peTTM", "pbMRQ", "psTTM", "pcfNcfTTM", "al001", "display_scale"}
+        return {**result, "data": [{k: v for k, v in bar.items() if k in fields} for bar in result["data"]]}
+    return result
 
 
 @router.post("/watchlist/{code}")

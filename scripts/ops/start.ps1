@@ -1,10 +1,10 @@
-param([switch]$Build)
+﻿param([switch]$Build, [switch]$OpenBrowser)
 $ErrorActionPreference = 'Stop'
 $stockRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $stockPython = Join-Path $stockRoot '.venv\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $stockPython)) { throw '请先按 README 创建 .venv 并安装依赖。' }
-if (-not (Test-Path -LiteralPath (Join-Path $stockRoot '.env'))) { throw '请先初始化数据库配置。' }
-if ($Build) {
+if (-not (Test-Path -LiteralPath (Join-Path $stockRoot '.env'))) { throw '请先按 README 初始化数据库配置。' }
+if ($Build -or ($OpenBrowser -and -not (Test-Path -LiteralPath (Join-Path $stockRoot 'frontend\dist\index.html')))) {
     Push-Location (Join-Path $stockRoot 'frontend')
     try { npm run build; if ($LASTEXITCODE -ne 0) { throw '前端构建失败' } } finally { Pop-Location }
 }
@@ -19,7 +19,7 @@ if (Test-Path -LiteralPath (Join-Path $stockRuntime 'processes.json')) {
     $stockPrevious = Get-Content -LiteralPath (Join-Path $stockRuntime 'processes.json') -Raw | ConvertFrom-Json
     foreach ($stockId in @($stockPrevious.api, $stockPrevious.worker)) {
         if (-not $stockId) { continue }
-        if (Get-Process -Id $stockId -ErrorAction SilentlyContinue) { throw '已有登记进程运行，请使用 scripts/stop.ps1 后重启。' }
+        if (Get-Process -Id $stockId -ErrorAction SilentlyContinue) { throw '已有登记进程运行，如需重启请先运行关闭脚本。' }
     }
 }
 if (Get-NetTCPConnection -LocalPort $stockPort -State Listen -ErrorAction SilentlyContinue) { throw "$stockPort 端口已被占用，未启动重复服务。" }
@@ -41,7 +41,7 @@ try {
     do {
         if ($stockWorker.HasExited -or $stockApi.HasExited) { throw '服务进程提前退出，请检查 runtime 日志。' }
         try {
-            $stockHealth = Invoke-RestMethod -Uri "$stockUrl/api/health" -TimeoutSec 2
+            $stockHealth = Invoke-RestMethod -Uri "$stockUrl/api/health" -TimeoutSec 2 -UseBasicParsing
             $stockReady = $stockHealth.status -eq 'ok' -and $stockHealth.database -eq $stockExpectedDatabase -and $stockHealth.worker -eq $true
         } catch { $stockReady = $false }
         if ($stockReady) { break }
@@ -54,4 +54,5 @@ try {
     throw $stockFailure
 }
 Write-Output "API、数据库和工作进程已就绪。本地入口：$stockUrl 。工作进程日志位于 runtime。"
+if ($OpenBrowser) { Start-Process -FilePath $stockUrl }
 

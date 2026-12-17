@@ -112,8 +112,4 @@ def collect(config: dict, *, start, end, codes, operations: list):
         raise ValueError("请提供股票池或接口操作，并检查日期范围")
     config = dict(config)
     config["operations"] = [validate_operation(o) for o in operations]
-    active = db.one(
-        "SELECT id FROM jobs WHERE kind='collect' AND status IN ('queued','running') AND config=%s LIMIT 1",
-        (db.jb(config),),
-    )
-    return {"job_id": str(active["id"]) if active else jobs.submit("collect", config)}
+    return {"job_id": jobs.submit_collection(config)}

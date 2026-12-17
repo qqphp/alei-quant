@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320"
+     role="img" aria-labelledby="title desc">
+  <title id="title">AL001 日线信号 · SH.603833 · 2026 年</title>
+  <desc id="desc">按信号顺序排列。7 月 1 日、7 月 29 日、8 月 19 日、9 月 21 日转多，7 月 22 日、8 月 4 日、9 月 2 日转空。7 月 29 日的买入信号未成交。</desc>
+  <rect width="1200" height="320" rx="16" fill="#142c39"/>
+  <g font-family="Consolas, 'SFMono-Regular', monospace" fill="#f3f7fa">
+    <text x="56" y="65" font-size="40" font-weight="bold">AL001</text>
+    <text x="216" y="64" font-size="36" fill="#b1c5ce">SH.603833 · 2026</text>
+  </g>
+  <g font-family="'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="34" font-weight="600">
+    <text x="850" y="64" fill="#ff8489">↑ 转多</text>
+    <text x="1030" y="64" fill="#7ecfc4">↓ 转空</text>
+  </g>
+  <path d="M56 94H1144" stroke="#b1c5ce" stroke-opacity=".2" stroke-width="2"/>
+  <rect x="364" y="111" width="144" height="186" rx="16" fill="#ff8489" fill-opacity=".11"/>
+  <path d="M56 204H1144" stroke="#b1c5ce" stroke-opacity=".55" stroke-width="2"/>
+  <g fill="#ff8489">
+    <circle cx="108" cy="204" r="7"/><circle cx="436" cy="204" r="7"/>
+    <circle cx="764" cy="204" r="7"/><circle cx="1092" cy="204" r="7"/>
+    <circle cx="436" cy="204" r="16" fill="none" stroke="#ff8489" stroke-width="3"/>
+    <path d="M108 125l25 28h-17v25h-16v-25H83Z M436 125l25 28h-17v25h-16v-25h-17Z
+             M764 125l25 28h-17v25h-16v-25h-17Z M1092 125l25 28h-17v25h-16v-25h-17Z"/>
+  </g>
+  <g fill="#7ecfc4">
+    <circle cx="272" cy="204" r="7"/><circle cx="600" cy="204" r="7"/><circle cx="928" cy="204" r="7"/>
+    <path d="M272 283l25-28h-17v-25h-16v25h-17Z M600 283l25-28h-17v-25h-16v25h-17Z
+             M928 283l25-28h-17v-25h-16v25h-17Z"/>
+  </g>
+  <g fill="#f3f7fa" font-family="Consolas, 'SFMono-Regular', monospace" font-size="36" text-anchor="middle">
+    <text x="108" y="268">07/01</text>
+    <text x="272" y="164">07/22</text>
+    <text x="436" y="268" fill="#ff8489" font-weight="bold">07/29</text>
+    <text x="600" y="164">08/04</text>
+    <text x="764" y="268">08/19</text>
+    <text x="928" y="164">09/02</text>
+    <text x="1092" y="268">09/21</text>
+  </g>
+</svg>

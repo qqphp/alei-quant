@@ -19,10 +19,19 @@ class SourceRetry(RuntimeError):
     pass
 
 
-def submit(kind, config):
-    job_id = uuid4()
-    db.execute("INSERT INTO jobs(id,kind,config) VALUES(%s,%s,%s)", (job_id, kind, db.jb(config)))
-    return str(job_id)
+def submit_collection(config):
+    # 同配置的并发请求必须在同一事务内完成查重和入队。等待额度的任务仍占用该配置。
+    with db.connect() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('stockapp.manual_collection',0))")
+        active = conn.execute(
+            "SELECT id FROM jobs WHERE kind='collect' AND status IN ('queued','running','waiting') "
+            "AND config=%s ORDER BY created_at LIMIT 1", (db.jb(config),),
+        ).fetchone()
+        if active:
+            return str(active["id"])
+        job_id = uuid4()
+        conn.execute("INSERT INTO jobs(id,kind,config) VALUES(%s,'collect',%s)", (job_id, db.jb(config)))
+        return str(job_id)
 
 
 def log(job_id, message, level="info"):

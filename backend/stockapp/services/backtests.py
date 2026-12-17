@@ -16,7 +16,7 @@ def list_runs(page: int, size: int, paged: bool):
     with db.connect() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         records = conn.execute(
-            "SELECT r.id,r.manifest->'config' AS config,r.manifest->>'data_version' AS data_version,"
+            "SELECT r.id,r.manifest->'config' AS config,r.manifest#>>'{strategy,manifest,name}' AS strategy_name,r.manifest->>'data_version' AS data_version,"
             "r.result->'metrics' AS metrics,j.status,j.created_at "
             "FROM backtest_runs r JOIN jobs j ON j.id=r.id "
             "ORDER BY j.created_at DESC,r.id DESC LIMIT %s OFFSET %s",
@@ -46,6 +46,26 @@ def lock_experiment(experiment_id: UUID, candidate: int):
 
 def replay_backtest(run_id: UUID):
     return {"job_id": replay(run_id)}
+
+
+def comparison_runs(ids: list[UUID]):
+    # 仅传送比较所需的日期、净值和运行条件，避免下载整份成交与持仓账本。
+    rows = db.rows(
+        """SELECT r.id, jsonb_build_object(
+                  'data_version',r.manifest->'data_version','engine_version',r.manifest->'engine_version',
+                  'engine_source',r.manifest#>'{engine_source,digest}','python_version',r.manifest->'python_version',
+                  'dependencies',r.manifest->'dependencies','rules_version',r.manifest->'rules_version',
+                  'seed',r.manifest->'seed','config',r.manifest->'config') AS manifest,
+                  (SELECT jsonb_agg(jsonb_build_object('date',pt->'date','value',pt->'value') ORDER BY n)
+                   FROM jsonb_array_elements(r.result->'equity') WITH ORDINALITY AS points(pt,n)) AS equity
+           FROM backtest_runs r JOIN jobs j ON j.id=r.id
+           WHERE r.id=ANY(%s) AND j.status='completed'""",
+        (ids,),
+    )
+    by_id = {row["id"]: row for row in rows}
+    if len(by_id) != len(ids):
+        raise ValueError("请选择不同的、已完成的回测")
+    return [by_id[key] for key in ids]
 
 
 def run_detail(run_id: UUID):

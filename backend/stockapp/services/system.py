@@ -1,5 +1,6 @@
 """系统概览与健康相关查询。"""
 from .. import db
+from ..config import settings
 from ..asset_rules import ETF_CODES, ETF_START, ETF_END, GROWTH_END
 from ..market_summary import summarize
 
@@ -7,6 +8,9 @@ from ..market_summary import summarize
 def health_payload():
     result = db.one(
         "SELECT current_database() AS database, version() AS postgres, "
+        "(SELECT max(id) FROM data_batches WHERE status='published') AS version, "
+        "(SELECT requests FROM request_usage WHERE day=(now() AT TIME ZONE 'Asia/Shanghai')::date) AS requests, "
+        "(SELECT count(*) FROM jobs WHERE status IN ('queued','running','waiting')) AS active_jobs, "
         "EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND classid=0 AND objid=81432002 AND objsubid=1 "
         "AND database=(SELECT oid FROM pg_database WHERE datname=current_database()) AND granted) AS worker"
     )
@@ -15,7 +19,10 @@ def health_payload():
         "database": result["database"],
         "worker": result["worker"],
         "postgres": result["postgres"].split(",")[0],
-        "version": db.latest_version(),
+        "version": result["version"] or 0,
+        "requests_today": result["requests"] or 0,
+        "request_budget": settings().request_budget,
+        "active_jobs": result["active_jobs"],
         "backtest_assets": {
             "etf_codes": ETF_CODES,
             "etf_start": ETF_START,

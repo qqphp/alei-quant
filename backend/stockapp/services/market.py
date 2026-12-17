@@ -57,21 +57,30 @@ def delete_filter(filter_id: UUID):
 
 
 def instrument_detail(code: str):
-    data = db.payloads("instruments", code=code)
-    if not data:
+    financial = ("profit", "operation", "growth", "balance", "cash_flow", "dupont", "express", "forecast")
+    datasets = {name: [] for name in ("instruments", "industry", "dividends", "factors", "official_actions", *financial)}
+    # A single statement sees one publication snapshot across all datasets.
+    rows = db.rows(
+        """SELECT dataset,payload FROM (
+             SELECT DISTINCT ON (r.dataset,r.record_key) r.dataset,r.record_key,r.period,r.payload
+             FROM source_records r JOIN data_batches b ON b.id=r.batch_id
+             WHERE r.code=%s AND r.dataset=ANY(%s) AND b.status='published'
+             ORDER BY r.dataset,r.record_key,r.batch_id DESC
+           ) latest ORDER BY dataset,period,record_key""",
+        (code, list(datasets)),
+    )
+    for row in rows:
+        datasets[row["dataset"]].append(row["payload"])
+    basic = datasets.pop("instruments")
+    if not basic:
         raise HTTPException(404, "证券未入库")
+    reports = {name: datasets.pop(name) for name in financial}
     return {
-        "basic": data[-1],
+        "basic": basic[-1],
         "code_change": CODE_CHANGE_REFERENCE if code == CODE_CHANGE_REFERENCE["code"] else None,
         "collection_only_action_note": ZHONGYAN_LIMIT if code == "sz.003001" else None,
-        "industry": db.payloads("industry", code=code),
-        "dividends": db.payloads("dividends", code=code),
-        "factors": db.payloads("factors", code=code),
-        "official_actions": db.payloads("official_actions", code=code),
-        "financial": {
-            name: db.payloads(name, code=code)
-            for name in ("profit", "operation", "growth", "balance", "cash_flow", "dupont", "express", "forecast")
-        },
+        **datasets,
+        "financial": reports,
     }
 
 

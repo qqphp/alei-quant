@@ -52,8 +52,18 @@ REFERENCE_DATASETS = {"reference:bars:d:1", "reference:bars:d:2"}
 
 
 def catalogue():
-    return [{**asdict(e), "url": "https://www.baostock.com/mainContent?file=" + e.document,
-             "signature": str(inspect.signature(getattr(bs, e.method)))} for e in ENDPOINTS]
+    result = []
+    for endpoint in ENDPOINTS:
+        signature = inspect.signature(getattr(bs, endpoint.method))
+        parameters = [
+            {"name": param.name,
+             "required": param.default is inspect.Parameter.empty or param.name == "day",
+             "default": None if param.default is inspect.Parameter.empty else param.default}
+            for param in signature.parameters.values()
+        ]
+        result.append({**asdict(endpoint), "url": "https://www.baostock.com/mainContent?file=" + endpoint.document,
+                       "signature": str(signature), "parameters": parameters})
+    return result
 
 
 def validate_operation(operation):

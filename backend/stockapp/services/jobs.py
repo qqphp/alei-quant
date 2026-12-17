@@ -59,12 +59,11 @@ def cancel_job(job_id: UUID):
 
 
 def retry_job(job_id: UUID):
-    job = db.one("SELECT * FROM jobs WHERE id=%s", (job_id,))
-    if not job or job["status"] not in {"failed", "cancelled", "interrupted"}:
-        raise ValueError("仅失败、取消或中断任务可重跑")
-    db.execute(
+    updated = db.execute(
         "UPDATE jobs SET status='queued',cancel_requested=false,error=NULL,finished_at=NULL,retry_after=NULL,"
-        "checkpoint=checkpoint-'retry_count' WHERE id=%s",
+        "checkpoint=checkpoint-'retry_count' WHERE id=%s AND status IN ('failed','cancelled','interrupted')",
         (job_id,),
     )
+    if not updated:
+        raise ValueError("仅失败、取消或中断任务可重跑")
     return {"job_id": str(job_id)}

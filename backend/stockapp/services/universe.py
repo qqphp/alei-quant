@@ -103,12 +103,8 @@ def backfill_history(start: date, end: date, asset: str, pool_mode: str):
     }
     if classification_sources:
         config["note"] += "；缺档案成员仅采用明确核验的交易所分类：" + "、".join(classification_sources) + "（不补写来源档案/名称/状态）"
-    active = db.one(
-        "SELECT id FROM jobs WHERE kind='collect' AND status IN ('queued','running','waiting') AND config=%s",
-        (db.jb(config),),
-    )
     return {
-        "job_id": str(active["id"]) if active else jobs.submit("collect", config),
+        "job_id": jobs.submit_collection(config),
         "codes": len(codes),
         "note": config["note"],
         "classification_sources": classification_sources,

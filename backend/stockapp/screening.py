@@ -62,7 +62,8 @@ def search(filters, page, size):
       SELECT i.code,i.payload->>'code_name' AS code_name,i.payload AS basic,q.payload AS quote,w.code IS NOT NULL AS watched,
              q.close,q.pct_chg,q.pe_ttm,q.pb_mrq,q.amount
       FROM instruments i LEFT JOIN latest_quotes q ON q.code=i.code LEFT JOIN watchlist w ON w.code=i.code
-      LEFT JOIN industry ON industry.code=i.code WHERE """ + (" AND ".join(conditions) or "TRUE") + ") "
+      """ + ("LEFT JOIN industry ON industry.code=i.code " if filters.industry else "")
+    query += "WHERE " + (" AND ".join(conditions) or "TRUE") + ") "
     query += "SELECT count(*) AS total,COALESCE((SELECT jsonb_agg(to_jsonb(p)) FROM (SELECT basic,quote,watched FROM filtered ORDER BY " + order + " LIMIT %s OFFSET %s) p),'[]'::jsonb) AS data FROM filtered"
     result = db.one(query, [*args, size, (page - 1) * size])
     result["data"] = [{**item["basic"], "quote": item["quote"], "watched": item["watched"]} for item in result["data"]]

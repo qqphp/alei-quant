@@ -301,6 +301,10 @@ class MacdTripleCrossTests(unittest.TestCase):
 
     def test_hit_when_daily_weekly_monthly_align(self):
         bars = _macd_resonance_bars()
+        # 同一天在三个周期上向上穿越，信号不依赖后续收盘。
+        for bar in bars:
+            bar.update(open=50, high=50, low=50, close=50)
+        bars[-3].update(high=80, close=80)
         hits = scan_macd_triple_cross(bars, align_mode="strict")
         self.assertTrue(hits, "同月同周日线+周+月金叉应命中")
         hit = hits[-1]
@@ -315,6 +319,20 @@ class MacdTripleCrossTests(unittest.TestCase):
         chosen = latest_hit_in_lookback(hits, {hit.buy_date})
         self.assertIsNotNone(chosen)
         self.assertEqual(chosen.buy_date, hit.buy_date)
+        self.assertEqual(hit.buy_date, bars[-3]["date"])
+        self.assertEqual(hits, scan_macd_triple_cross(bars[:-2]))
+
+    def test_later_week_or_month_close_cannot_create_earlier_hit(self):
+        bars = _macd_resonance_bars()
+        cutoff = "2023-07-04"
+        prefix = [bar for bar in bars if bar["date"] <= cutoff]
+        self.assertEqual(prefix[-1]["date"], cutoff)
+        for mode in ("strict", "soft"):
+            hits = scan_macd_triple_cross(bars, align_mode=mode)
+            self.assertEqual([hit for hit in hits if hit.buy_date <= cutoff],
+                             scan_macd_triple_cross(prefix, align_mode=mode))
+            for hit in hits:
+                self.assertLessEqual(max(hit.weekly_cross_date, hit.monthly_cross_date), hit.buy_date)
 
     def test_no_hit_without_monthly_cross(self):
         bars = _macd_resonance_bars()
@@ -327,6 +345,119 @@ class MacdTripleCrossTests(unittest.TestCase):
         self.assertEqual(hits, [])
         hits_soft = scan_macd_triple_cross(bars, align_mode="soft")
         self.assertEqual(hits_soft, [])
+
+
+
+
+from stockapp.screener_rules import (
+    scan_hammer_lift_bottom,
+    is_hammer,
+    Bar,
+    HAMMER_LOOKBACK,
+)
+
+
+def _flat(n, price=10.0):
+    """普通小实体阳线，明确不是锤线。"""
+    opens = [price] * n
+    closes = [price + 0.05] * n
+    highs = [price + 0.08] * n
+    lows = [price - 0.02] * n
+    return opens, highs, lows, closes
+
+
+def _put_hammer(opens, highs, lows, closes, i, *, low, close):
+    opens[i] = close
+    closes[i] = close
+    highs[i] = close + 0.05
+    lows[i] = low
+
+
+class HammerLiftBottomTests(unittest.TestCase):
+    def test_is_hammer_classic_and_rejects_shooting_star(self):
+        hammer = Bar(date="2026-01-01", open=10.0, high=10.35, low=9.2, close=10.3)
+        self.assertTrue(is_hammer(hammer))
+
+        doji = Bar(date="2026-01-02", open=10.0, high=10.05, low=9.0, close=10.0)
+        self.assertTrue(is_hammer(doji))
+
+        star = Bar(date="2026-01-03", open=10.0, high=11.0, low=9.95, close=10.1)
+        self.assertFalse(is_hammer(star))
+
+        ordinary = Bar(date="2026-01-04", open=10.0, high=10.08, low=9.98, close=10.05)
+        self.assertFalse(is_hammer(ordinary))
+
+    def test_hit_two_hammers_with_lifted_close(self):
+        n = HAMMER_LOOKBACK + 2
+        opens, highs, lows, closes = _flat(n)
+        first = n - 15
+        second = n - 1
+        _put_hammer(opens, highs, lows, closes, first, low=9.0, close=10.0)
+        _put_hammer(opens, highs, lows, closes, second, low=9.2, close=9.6)
+
+        bars = _series(n, opens=opens, highs=highs, lows=lows, closes=closes)
+        self.assertTrue(is_hammer(Bar(date=bars[first]["date"], open=opens[first], high=highs[first], low=lows[first], close=closes[first])))
+        self.assertTrue(is_hammer(Bar(date=bars[second]["date"], open=opens[second], high=highs[second], low=lows[second], close=closes[second])))
+
+        hits = scan_hammer_lift_bottom(bars)
+        self.assertTrue(hits, "两根锤线且后一根收盘高于首根最低价，应命中")
+        hit = hits[-1]
+        self.assertEqual(hit.first_date, bars[first]["date"])
+        self.assertEqual(hit.buy_date, bars[second]["date"])
+        self.assertEqual(hit.hammer_count, 2)
+        self.assertGreater(hit.buy_close, hit.first_low)
+        self.assertAlmostEqual(hit.first_low, 9.0)
+        chosen = latest_hit_in_lookback(hits, {bars[second]["date"]})
+        self.assertIsNotNone(chosen)
+        self.assertEqual(chosen.buy_date, bars[second]["date"])
+
+    def test_no_hit_when_second_close_not_above_first_low(self):
+        n = HAMMER_LOOKBACK + 2
+        opens, highs, lows, closes = _flat(n)
+        first = n - 15
+        second = n - 1
+        _put_hammer(opens, highs, lows, closes, first, low=9.0, close=10.0)
+        _put_hammer(opens, highs, lows, closes, second, low=8.0, close=8.8)
+        bars = _series(n, opens=opens, highs=highs, lows=lows, closes=closes)
+        hits = scan_hammer_lift_bottom(bars)
+        self.assertEqual(hits, [])
+
+    def test_no_hit_with_only_one_hammer(self):
+        n = HAMMER_LOOKBACK + 2
+        opens, highs, lows, closes = _flat(n)
+        _put_hammer(opens, highs, lows, closes, n - 1, low=9.0, close=10.0)
+        bars = _series(n, opens=opens, highs=highs, lows=lows, closes=closes)
+        hits = scan_hammer_lift_bottom(bars)
+        self.assertEqual(hits, [])
+
+    def test_third_hammer_below_first_low_keeps_earlier_hit_only(self):
+        n = HAMMER_LOOKBACK + 6
+        opens, highs, lows, closes = _flat(n)
+        first = n - 12
+        second = n - 6
+        third = n - 1
+        _put_hammer(opens, highs, lows, closes, first, low=9.0, close=10.0)
+        _put_hammer(opens, highs, lows, closes, second, low=9.2, close=9.6)
+        _put_hammer(opens, highs, lows, closes, third, low=8.0, close=8.8)
+        bars = _series(n, opens=opens, highs=highs, lows=lows, closes=closes)
+        hits = scan_hammer_lift_bottom(bars)
+        self.assertTrue(hits)
+        self.assertTrue(all(h.buy_date != bars[third]["date"] for h in hits))
+        self.assertTrue(any(h.buy_date == bars[second]["date"] and h.hammer_count == 2 for h in hits))
+
+    def test_three_hammers_all_above_first_low(self):
+        n = HAMMER_LOOKBACK + 2
+        opens, highs, lows, closes = _flat(n)
+        a, b, c = n - 16, n - 8, n - 1
+        _put_hammer(opens, highs, lows, closes, a, low=9.0, close=10.0)
+        _put_hammer(opens, highs, lows, closes, b, low=9.3, close=9.7)
+        _put_hammer(opens, highs, lows, closes, c, low=9.4, close=9.9)
+        bars = _series(n, opens=opens, highs=highs, lows=lows, closes=closes)
+        hits = scan_hammer_lift_bottom(bars)
+        last = [h for h in hits if h.buy_date == bars[c]["date"]]
+        self.assertTrue(last)
+        self.assertEqual(last[-1].hammer_count, 3)
+        self.assertEqual(list(last[-1].hammer_dates), [bars[a]["date"], bars[b]["date"], bars[c]["date"]])
 
 
 if __name__ == "__main__":

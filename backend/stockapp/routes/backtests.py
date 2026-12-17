@@ -43,6 +43,11 @@ def replay_backtest(run_id: UUID):
     return backtests_svc.replay_backtest(run_id)
 
 
+@router.get("/backtests/compare")
+def compare_runs(ids: list[UUID] = Query(min_length=2)):
+    return backtests_svc.comparison_runs(ids)
+
+
 @router.get("/backtests/{run_id}")
 def run_detail(run_id: UUID):
     return backtests_svc.run_detail(run_id)

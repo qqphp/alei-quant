@@ -12,20 +12,14 @@ def list_strategies():
 
 
 def install(path: str):
-    result = plugins.install(path)
-    if result.get("id") not in ALLOWED_STRATEGY_IDS:
-        # Roll back unexpected installs outside the product allowlist.
-        db.execute(
-            "DELETE FROM strategies WHERE id=%s AND version=%s AND digest=%s",
-            (result["id"], result["version"], result["digest"]),
-        )
-        raise ValueError("当前产品仅保留阿雷红变/阿雷绿变策略")
-    return result
+    return plugins.install(path, allowed_ids=ALLOWED_STRATEGY_IDS)
 
 
 def set_enabled(strategy_id: str, version: str, digest: str, enabled: bool):
-    db.execute(
+    updated = db.execute(
         "UPDATE strategies SET enabled=%s WHERE id=%s AND version=%s AND digest=%s",
         (enabled, strategy_id, version, digest),
     )
+    if not updated:
+        raise ValueError("未找到此模型版本，请刷新列表")
     return {"ok": True}

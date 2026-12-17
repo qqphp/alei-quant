@@ -72,6 +72,7 @@ BODY_DOJI_RANGE_RATIO = 0.15
 RULE_VOLUME_BOTTOM_PRICE = "volume_bottom_price"
 RULE_RUBBING_WASH = "rubbing_wash"
 RULE_MACD_TRIPLE_CROSS = "macd_triple_cross"
+RULE_HAMMER_LIFT_BOTTOM = "hammer_lift_bottom"
 
 # ---- 多周期 MACD 共振默认参数 ----
 MACD_FAST = 12
@@ -79,6 +80,13 @@ MACD_SLOW = 26
 MACD_SIGNAL = 9
 MACD_DAILY_HISTORY = 320  # 约覆盖月线 MACD 预热（由日线合成周/月）
 ALIGN_MODE_DEFAULT = "strict"  # 试跑若 matched=0 再改为 soft
+
+# ---- 锤线抬底默认参数 ----
+HAMMER_LOOKBACK = 20
+HAMMER_SHADOW_BODY_MULT = 2.0  # 下影线 >= 2 × 实体
+HAMMER_UPPER_BODY_MAX = 1.0  # 上影线不超过实体（实体>0）
+HAMMER_UPPER_RANGE_RATIO = 0.15  # 上影线不超过全日振幅的 15%
+HAMMER_LOWER_RANGE_RATIO = 2.0 / 3.0  # 下影线至少占全日振幅的 2/3（实体在上三分之一）
 
 
 @dataclass(frozen=True)
@@ -134,6 +142,19 @@ class MacdTripleHit:
     monthly_dea: float
     buy_close: float
     align_mode: str
+
+
+@dataclass(frozen=True)
+class HammerLiftHit:
+    first_date: str  # 窗口内第一根锤线
+    first_low: float
+    first_close: float
+    buy_date: str  # 确认锤线日（第二根或更后的锤线）
+    buy_close: float
+    buy_low: float
+    hammer_count: int
+    hammer_dates: tuple[str, ...]
+    lift_from_first_low: float  # buy_close / first_low - 1
 
 
 def _as_bars(bars: Sequence[dict[str, Any] | Bar]) -> list[Bar]:
@@ -197,7 +218,7 @@ def scan_volume_bottom_price(
     volume_mild_max: float = VOLUME_MILD_MAX,
     require_mild: bool = True,
 ) -> list[VolumeBottomHit]:
-    """对单股日线序列扫描全部「地量 + 确认放量」命中（不按信号回看过滤）。"""
+    """对单股日线序列扫描全部「地量 + 确认放量」命中。"""
     series = _as_bars(bars)
     n = len(series)
     min_len = avg_lookback + down_bars + 1
@@ -270,7 +291,7 @@ def scan_rubbing_wash(
     body_close_ratio: float = BODY_CLOSE_RATIO,
     body_doji_range_ratio: float = BODY_DOJI_RANGE_RATIO,
 ) -> list[RubbingWashHit]:
-    """对单股日线扫描全部「揉搓线洗盘 + 突破加仓」命中（不按信号回看过滤）。"""
+    """对单股日线扫描全部「揉搓线洗盘 + 突破加仓」命中。"""
     series = _as_bars(bars)
     n = len(series)
     # 至少：上升回看 + D1 + D2 + 1 根确认日
@@ -365,6 +386,7 @@ def latest_hit_in_lookback[T](
         tie = (
             getattr(hit, "dry_date", None)
             or getattr(hit, "upper_date", None)
+            or getattr(hit, "first_date", None)
             or ""
         )
         if chosen is None or buy_date > chosen_buy or (
@@ -497,41 +519,29 @@ def resample_monthly(bars: Sequence[Bar]) -> list[Bar]:
     return resample_ohlc(bars, _month_key)
 
 
-def _period_index_map(period_bars: Sequence[Bar], key_fn) -> dict:
-    """period key -> 在 period_bars 中的下标。"""
-    return {key_fn(b.date): i for i, b in enumerate(period_bars)}
-
-
-def _cross_ok(
-    period_idx: int,
-    cross_indices: set[int],
-    macd_rows: Sequence[tuple[float, float, float]],
-    *,
-    align_mode: str,
-) -> tuple[bool, int]:
-    """判断覆盖 D 的周期 bar 是否满足金叉对齐；返回 (ok, 实际金叉 bar 下标)。"""
-    if period_idx < 0 or period_idx >= len(macd_rows):
-        return False, -1
-    if period_idx in cross_indices:
-        return True, period_idx
-    if align_mode != "soft":
-        return False, -1
-    # soft：允许前一根周期 bar 金叉，且当前周期仍 DIF > DEA
-    prev = period_idx - 1
-    if prev < 0 or prev not in cross_indices:
-        return False, -1
-    dif, dea, _ = macd_rows[period_idx]
-    if dif > dea:
-        return True, prev
-    return False, -1
+def _period_cross(periods: Sequence[Bar], index: int, day: Bar, mode: str):
+    # 已结束周期用最终收盘，当前周期只能用候选日收盘，不能读取之后的周末或月末价格。
+    if index < 2:
+        return None
+    rows = compute_macd_series([bar.close for bar in periods[:index]] + [day.close])
+    dif, dea, _ = rows[-1]
+    if dif <= dea:
+        return None
+    prev_dif, prev_dea, _ = rows[-2]
+    if prev_dif <= prev_dea:
+        return day.date, dif, dea
+    if mode == "soft" and rows[-3][0] <= rows[-3][1]:
+        return periods[index-1].date, prev_dif, prev_dea
+    return None
 
 
 def scan_macd_triple_cross(
     bars: Sequence[dict[str, Any] | Bar],
     *,
     align_mode: str = ALIGN_MODE_DEFAULT,
+    signal_dates: set[str] | None = None,
 ) -> list[MacdTripleHit]:
-    """对单股日线扫描「日/周/月 MACD 共振金叉」命中（不按信号回看过滤）。
+    """对单股日线扫描「日/周/月 MACD 共振金叉」命中。
 
     周线、月线均由日线 OHLC 重采样合成，不依赖官方 bars:w / bars:m。
     """
@@ -546,44 +556,35 @@ def scan_macd_triple_cross(
 
     daily_macd = compute_macd_series([b.close for b in series])
     daily_crosses = macd_golden_cross_indices(daily_macd)
+    if signal_dates is not None:
+        daily_crosses = [i for i in daily_crosses if series[i].date in signal_dates]
     if not daily_crosses:
         return []
 
     weekly = resample_weekly(series)
     monthly = resample_monthly(series)
-    if len(weekly) < 3 or len(monthly) < 3:
-        return []
-
-    weekly_macd = compute_macd_series([b.close for b in weekly])
-    monthly_macd = compute_macd_series([b.close for b in monthly])
-    weekly_cross_set = set(macd_golden_cross_indices(weekly_macd))
-    monthly_cross_set = set(macd_golden_cross_indices(monthly_macd))
-    week_map = _period_index_map(weekly, _iso_week_key)
-    month_map = _period_index_map(monthly, _month_key)
-
+    week_map = {_iso_week_key(bar.date): i for i, bar in enumerate(weekly)}
+    month_map = {_month_key(bar.date): i for i, bar in enumerate(monthly)}
     hits: list[MacdTripleHit] = []
     for di in daily_crosses:
+        if di + 1 < MACD_SLOW + 5:
+            continue
         d_bar = series[di]
-        w_idx = week_map.get(_iso_week_key(d_bar.date))
-        m_idx = month_map.get(_month_key(d_bar.date))
-        if w_idx is None or m_idx is None:
+        week = _period_cross(weekly, week_map[_iso_week_key(d_bar.date)], d_bar, mode)
+        if not week:
             continue
-        w_ok, w_cross_i = _cross_ok(w_idx, weekly_cross_set, weekly_macd, align_mode=mode)
-        if not w_ok:
-            continue
-        m_ok, m_cross_i = _cross_ok(m_idx, monthly_cross_set, monthly_macd, align_mode=mode)
-        if not m_ok:
+        month = _period_cross(monthly, month_map[_month_key(d_bar.date)], d_bar, mode)
+        if not month:
             continue
         d_dif, d_dea, _ = daily_macd[di]
-        # 输出各金叉 bar 上的 DIF/DEA（soft 时周/月可能取前一根金叉 bar）
-        w_dif, w_dea, _ = weekly_macd[w_cross_i]
-        m_dif, m_dea, _ = monthly_macd[m_cross_i]
+        w_day, w_dif, w_dea = week
+        m_day, m_dif, m_dea = month
         hits.append(
             MacdTripleHit(
                 buy_date=d_bar.date,
                 daily_cross_date=d_bar.date,
-                weekly_cross_date=weekly[w_cross_i].date,
-                monthly_cross_date=monthly[m_cross_i].date,
+                weekly_cross_date=w_day,
+                monthly_cross_date=m_day,
                 daily_dif=d_dif,
                 daily_dea=d_dea,
                 weekly_dif=w_dif,
@@ -597,5 +598,90 @@ def scan_macd_triple_cross(
     return hits
 
 
+
+# =======================================================================
+# 锤线抬底法 — 可复现形式化定义
+# =======================================================================
+# 用户原意：近 20 个交易日内至少出现 2 根（可以更多）锤线，且第二根及之后
+# 每一根锤线的收盘价都高于第一根锤线的最低价，用以寻找可能处于底部的股票。
+#
+# 对日线 OHLC，锤线判定（与颜色无关，阳锤、阴锤均可）：
+#   body  = abs(close - open)
+#   upper = high - max(open, close)
+#   lower = min(open, close) - low
+#   range = high - low（range<=0 不是锤线）
+# 1. 下影线足够长：lower >= 2 * body，且 lower >= range * 2/3
+#    （实体位于当日价格区间的上三分之一）
+# 2. 上影线很短：upper <= range * 0.15；若 body>0，还要求 upper <= body
+# 3. 当 open==close（十字）时，以上条件退化为接近蜻蜓十字：
+#    几乎没有上影，下影占振幅三分之二以上
+#
+# 扫描：
+# 4. 信号日 K 必须本身是锤线。观察窗口为结束于 K 的 HAMMER_LOOKBACK=20
+#    个交易日（含 K）。
+# 5. 窗口内锤线按时间排序，数量 >= 2。
+# 6. 记第一根锤线最低价为 L；第二根及之后每一根的收盘价均须严格高于 L。
+# 7. 买点日 = 该窗口内最后一根锤线（即 K）。扫描输出由调用方按买点日落在
+#    最近 signal_lookback 个交易日过滤，并取最新命中。
+# =======================================================================
+
+
+def is_hammer(bar: Bar) -> bool:
+    """单根 K 线是否满足锤线形态。"""
+    body, upper, lower, rng = _candle_parts(bar)
+    if rng <= 0:
+        return False
+    if lower < rng * HAMMER_LOWER_RANGE_RATIO:
+        return False
+    if lower < body * HAMMER_SHADOW_BODY_MULT:
+        return False
+    if upper > rng * HAMMER_UPPER_RANGE_RATIO:
+        return False
+    if body > 0 and upper > body * HAMMER_UPPER_BODY_MAX:
+        return False
+    return True
+
+
+def scan_hammer_lift_bottom(
+    bars: Sequence[dict[str, Any] | Bar],
+    *,
+    lookback: int = HAMMER_LOOKBACK,
+) -> list[HammerLiftHit]:
+    """对单股日线扫描全部「锤线抬底」命中。"""
+    series = _as_bars(bars)
+    n = len(series)
+    if lookback < 2 or n < lookback:
+        return []
+
+    hits: list[HammerLiftHit] = []
+    for k in range(lookback - 1, n):
+        end = series[k]
+        if not is_hammer(end):
+            continue
+        window = series[k - lookback + 1 : k + 1]
+        hammers = [bar for bar in window if is_hammer(bar)]
+        if len(hammers) < 2:
+            continue
+        first = hammers[0]
+        if any(bar.close <= first.low for bar in hammers[1:]):
+            continue
+        confirm = hammers[-1]
+        lift = confirm.close / first.low - 1.0 if first.low > 0 else 0.0
+        hits.append(
+            HammerLiftHit(
+                first_date=first.date,
+                first_low=first.low,
+                first_close=first.close,
+                buy_date=confirm.date,
+                buy_close=confirm.close,
+                buy_low=confirm.low,
+                hammer_count=len(hammers),
+                hammer_dates=tuple(bar.date for bar in hammers),
+                lift_from_first_low=lift,
+            )
+        )
+    return hits
+
+
 def known_rule_ids() -> frozenset[str]:
-    return frozenset({RULE_VOLUME_BOTTOM_PRICE, RULE_RUBBING_WASH, RULE_MACD_TRIPLE_CROSS})
+    return frozenset({RULE_VOLUME_BOTTOM_PRICE, RULE_RUBBING_WASH, RULE_MACD_TRIPLE_CROSS, RULE_HAMMER_LIFT_BOTTOM})
