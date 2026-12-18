@@ -102,11 +102,16 @@ def submit_backtest(config):
         return eng.persist_run(conn, frozen)
 
 def replay(run_id):
+    from .archive_runner import locate
+
     eng = _eng()
     previous = eng.db.one("SELECT manifest FROM backtest_runs WHERE id=%s", (run_id,))
     if not previous or not previous["manifest"].get("engine_source"):
         raise ValueError("该开发期运行没有完整引擎归档，请重新提交一次回测")
-    frozen = previous["manifest"]
+    try:
+        frozen = locate(previous["manifest"], eng.ROOT)
+    except FileNotFoundError as exc:
+        raise ValueError(str(exc)) from exc
     with eng.db.connect() as conn:
         return eng.persist_run(conn, frozen)
 

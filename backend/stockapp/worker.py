@@ -1,11 +1,10 @@
 """持久化任务调度；每个任务独立进程，采集额外受全局连接锁约束。"""
 import os
 import subprocess
-import sys
 import time
 import psutil
 from pathlib import Path
-from . import plugins
+from . import plugins, archive_runner
 
 from . import db, jobs
 from .config import ROOT
@@ -44,7 +43,8 @@ def launch(job):
             raise ValueError("引擎归档文件校验失败")
         environment["PYTHONPATH"] = str(package)
         environment["STOCK_PROJECT_ROOT"] = str(ROOT)
-    child = subprocess.Popen([sys.executable, "-m", "stockapp.runner", str(job["id"])], cwd=ROOT, env=environment)
+    args = archive_runner.command(job["id"], run["manifest"] if run else None)
+    child = subprocess.Popen(args, cwd=ROOT, env=environment)
     limits = run["manifest"].get("resource_limits", {}) if run else {}
     return {"child": child, "kind": job["kind"], "progress": job["progress"],
             "memory_bytes": limits.get("memory_bytes", 2*1024**3),

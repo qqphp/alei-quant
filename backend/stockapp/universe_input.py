@@ -29,15 +29,7 @@ class HistoricalUniverse:
             group = db.rows("SELECT day::text,batch_id,codes FROM universe_snapshots WHERE batch_id=ANY(%s)", (batches,))
             if len(group) != len(batches):
                 raise ValueError("历史池完整快照成员集合缺失，未提供部分输入")
-            states = db.rows("SELECT s.batch_id,count(*) AS count,"
-                             "count(*) FILTER(WHERE p.payload->>'code' IS DISTINCT FROM member.code OR "
-                             "(p.payload->>'tradeStatus' IS DISTINCT FROM '0' AND p.payload->>'tradeStatus' IS DISTINCT FROM '1')) AS invalid,"
-                             "string_agg(p.payload->>'tradeStatus','' ORDER BY member.code) AS states "
-                             "FROM universe_snapshots s CROSS JOIN LATERAL unnest(s.codes) member(code) "
-                             "LEFT JOIN LATERAL (SELECT r.payload FROM source_records r JOIN data_batches b ON b.id=r.batch_id "
-                             "WHERE r.dataset='universe' AND r.record_key=s.day::text||'|'||member.code "
-                             "AND r.batch_id<=s.batch_id AND b.status='published' ORDER BY r.batch_id DESC LIMIT 1) p ON true "
-                             "WHERE s.batch_id=ANY(%s) GROUP BY s.batch_id", ([row['batch_id'] for row in group],))
+            states = db.rows("SELECT * FROM universe_snapshot_status WHERE batch_id=ANY(%s)", (batches,))
             by_batch = {row['batch_id']:row for row in states}
             for source in group:
                 codes = source['codes']

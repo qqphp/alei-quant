@@ -11,7 +11,7 @@ import subprocess
 import sys
 from uuid import uuid4
 
-from stockapp import db, plugins
+from stockapp import archive_runner, db, plugins
 from stockapp.config import ROOT, settings
 
 
@@ -53,7 +53,7 @@ assert sum(members['missing_categories'].values()) == members['missing_member_da
 
 def source_fingerprints():
     queries = {
-        'published_source_records': "SELECT r.* FROM source_records r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' AND r.batch_id<=%s",
+        'published_source_records': "SELECT r.* FROM all_source_records r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' AND r.batch_id<=%s",
         'all_data_batches': 'SELECT b.* FROM data_batches b WHERE b.id<=%s',
         'universe_snapshots': 'SELECT s.* FROM universe_snapshots s WHERE s.batch_id<=%s',
     }
@@ -122,7 +122,7 @@ try:
         environment = dict(os.environ, PYTHONPATH=str(archive), STOCK_PROJECT_ROOT=str(target),
                            STOCK_DB_HOST=cfg.db_host, STOCK_DB_PORT=str(cfg.db_port), STOCK_DB_NAME=clone,
                            STOCK_DB_USER=cfg.db_user, STOCK_DB_PASSWORD=cfg.db_password.get_secret_value(), PYTHONUTF8='1')
-        subprocess.run([sys.executable, '-m', 'stockapp.runner', replay_id], cwd=target, env=environment,
+        subprocess.run(archive_runner.command(replay_id, frozen), cwd=target, env=environment,
                        timeout=300, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
         replayed = db.one('SELECT r.result,j.status,j.error FROM backtest_runs r JOIN jobs j ON j.id=r.id WHERE r.id=%s', (replay_id,))
         assert replayed['status'] == 'completed' and replayed['result'] == original['result'], (rid, replayed['error'])

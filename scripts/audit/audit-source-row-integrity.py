@@ -21,10 +21,10 @@ with db.connect() as conn:
     maximum = conn.execute("SELECT max(id) AS version FROM data_batches WHERE status='published'").fetchone()['version']
     version = args.version if args.version is not None else maximum
     assert 0 < version <= maximum
-    expected = {row['dataset']: row['n'] for row in conn.execute("SELECT r.dataset,count(*) AS n FROM source_records r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' AND r.batch_id<=%s GROUP BY r.dataset", (version,))}
+    expected = {row['dataset']: row['n'] for row in conn.execute("SELECT r.dataset,count(*) AS n FROM all_source_records r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' AND r.batch_id<=%s GROUP BY r.dataset", (version,))}
     with conn.cursor(name='all_source_row_integrity') as cursor:
         cursor.itersize = 10000
-        cursor.execute("SELECT r.id,r.dataset,r.record_key,r.payload,r.content_hash,r.batch_id,b.fields,b.method FROM source_records r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' AND r.batch_id<=%s ORDER BY r.id", (version,))
+        cursor.execute("SELECT r.id,r.dataset,r.record_key,r.payload,r.content_hash,r.batch_id,b.fields,b.method FROM all_source_records r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' AND r.batch_id<=%s ORDER BY r.id", (version,))
         for row in cursor:
             fields, payload = row['fields'], row['payload']
             assert len(fields) == len(set(fields)) and set(fields) == set(payload), ('source_field_shape', row['id'], row['batch_id'])

@@ -83,12 +83,8 @@ def members(start, end, version):
 def page(day, version, query="", page=1, size=100):
     source = snapshot(day,version)
     quality = db.one("SELECT coverage FROM data_batches WHERE id=%s", (source["batch_id"],))["coverage"]
-    # 固定完整快照的成员，再读取其发布时的最后已知行；后来移除的成员不会从旧行复活。
-    latest = ("SELECT r.payload FROM unnest(%s::text[]) AS member(code) JOIN LATERAL "
-              "(SELECT r.payload FROM source_records r JOIN data_batches b ON b.id=r.batch_id "
-              "WHERE r.dataset='universe' AND r.record_key=%s||'|'||member.code "
-              "AND r.batch_id<=%s AND b.status='published' ORDER BY r.batch_id DESC LIMIT 1) r ON true")
-    args = [source["codes"],day,source["batch_id"]]
+    latest = "SELECT payload FROM universe_members WHERE batch_id=%s"
+    args = [source["batch_id"]]
     where = " WHERE position(lower(%s) in lower(payload->>'code'))>0 OR position(lower(%s) in lower(payload->>'code_name'))>0"
     args += [query,query]
     with db.connect() as conn:

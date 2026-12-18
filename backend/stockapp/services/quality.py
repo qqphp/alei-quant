@@ -75,11 +75,8 @@ def _issues(conn, row):
         SELECT m.code,coalesce(b.payload->>'code_name',u.payload->>'code_name','') AS name,
                u.payload->>'tradeStatus' AS trade_status
         FROM unnest(%s::text[]) m(code) LEFT JOIN basic b ON b.code=m.code
-        LEFT JOIN LATERAL (
-          SELECT r.payload FROM source_records r JOIN data_batches db ON db.id=r.batch_id
-          WHERE r.dataset='universe' AND r.record_key=%s||'|'||m.code
-            AND r.batch_id<=%s AND db.status='published' ORDER BY r.batch_id DESC LIMIT 1
-        ) u ON true""", ([code for _, code in missing], str(day), row["pool_version"]),
+        LEFT JOIN universe_members u ON u.batch_id=%s AND u.code=m.code""",
+        ([code for _, code in missing], row["pool_version"]),
     ).fetchall()
     profiles = {r["code"]: r for r in profiles}
     evidence = _evidence(conn, day)

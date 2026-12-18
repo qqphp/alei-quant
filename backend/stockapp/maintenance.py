@@ -9,13 +9,12 @@ from pathlib import Path
 import shutil
 import subprocess
 import secrets
-import sys
 import re
 
 import psycopg
 from psycopg import sql
 
-from . import db
+from . import db, archive_runner
 from .config import ROOT, settings
 
 
@@ -109,9 +108,17 @@ def restore_check(directory):
             stale_jobs = conn.execute("UPDATE jobs SET status='interrupted',runner_pid=NULL,error='恢复副本中的运行任务已标记中断，按检查点手动重跑',finished_at=now() WHERE status='running' RETURNING id").fetchall()
             if stale_jobs:
                 conn.execute("UPDATE data_batches SET status='failed' WHERE status='staging' AND job_id=ANY(%s)", ([row["id"] for row in stale_jobs],))
-        restored_counts = db.rows("SELECT r.dataset,count(*) AS rows FROM source_records r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' GROUP BY r.dataset ORDER BY r.dataset")
-        previous_run = db.one("SELECT * FROM backtest_runs WHERE result IS NOT NULL AND manifest ? 'engine_source' ORDER BY created_at DESC LIMIT 1")
-        if not previous_run:
+        compact = db.one("SELECT to_regclass('all_source_records') AS name")["name"]
+        source = "all_source_records" if compact else "source_records"
+        restored_counts = db.rows(f"SELECT r.dataset,count(*) AS rows FROM {source} r JOIN data_batches b ON b.id=r.batch_id WHERE b.status='published' GROUP BY r.dataset ORDER BY r.dataset")
+        for candidate in db.rows("SELECT id,manifest FROM backtest_runs WHERE result IS NOT NULL AND manifest ? 'engine_source' ORDER BY created_at DESC"):
+            try:
+                frozen = archive_runner.locate(candidate["manifest"], target)
+            except FileNotFoundError:
+                continue
+            previous_run = db.one("SELECT * FROM backtest_runs WHERE id=%s", (candidate["id"],))
+            break
+        else:
             raise ValueError("恢复库没有完整归档的成功运行，尚不能完成回测恢复验收")
         pinned = previous_run["manifest"]["data_version"]
         code = previous_run["manifest"]["config"]["codes"][0]
@@ -130,16 +137,14 @@ def restore_check(directory):
         current = db.payloads("bars:d", code=code, start=row["period"], end=row["period"])[0]
         if historical != old or current != corrected:
             raise RuntimeError("恢复后的历史版本读取不一致")
-        from .engine import replay
-        run_id = replay(previous_run["id"])
-        engine_source = previous_run["manifest"]["engine_source"]
-        from .plugins import digest_directory
-        if digest_directory(Path(engine_source["package"]) / "stockapp") != engine_source["digest"]:
-            raise RuntimeError("恢复后的引擎归档摘要不一致")
+        from .engine import persist_run
+        with db.connect() as conn:
+            run_id = persist_run(conn, frozen)
+        engine_source = frozen["engine_source"]
         runner_env = dict(os.environ, PYTHONPATH=engine_source["package"], STOCK_PROJECT_ROOT=str(target),
                           STOCK_DB_HOST=cfg.db_host, STOCK_DB_PORT=str(cfg.db_port), STOCK_DB_NAME=check_database,
                           STOCK_DB_USER=cfg.db_user, STOCK_DB_PASSWORD=cfg.db_password.get_secret_value(), PYTHONUTF8="1")
-        subprocess.run([sys.executable, "-m", "stockapp.runner", run_id], env=runner_env, cwd=target, timeout=1800, check=True)
+        subprocess.run(archive_runner.command(run_id, frozen if compact else None), env=runner_env, cwd=target, timeout=1800, check=True)
         completed = db.one("SELECT r.result,j.status,j.error FROM backtest_runs r JOIN jobs j ON j.id=r.id WHERE r.id=%s", (run_id,))
         if completed["status"] != "completed" or completed["result"] != previous_run["result"]:
             raise RuntimeError("恢复后重算不一致：" + (completed["error"] or completed["status"]))

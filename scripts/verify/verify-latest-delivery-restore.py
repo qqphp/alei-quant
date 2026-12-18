@@ -12,7 +12,7 @@ from urllib.request import urlopen
 from uuid import uuid4
 
 from fastapi.encoders import jsonable_encoder
-from stockapp import db, plugins
+from stockapp import archive_runner, db, plugins
 from stockapp.config import ROOT, settings
 
 target = Path(sys.argv[1]).resolve()
@@ -74,7 +74,7 @@ for rid in (next(row['run_id'] for row in research['runs'] if row['stage'] == 'o
     environment = dict(os.environ, PYTHONPATH=str(archive), STOCK_PROJECT_ROOT=str(target),
                        STOCK_DB_HOST=cfg.db_host, STOCK_DB_PORT=str(cfg.db_port), STOCK_DB_NAME=clone,
                        STOCK_DB_USER=cfg.db_user, STOCK_DB_PASSWORD=cfg.db_password.get_secret_value(), PYTHONUTF8='1')
-    subprocess.run([sys.executable, '-m', 'stockapp.runner', replay_id], cwd=target, env=environment,
+    subprocess.run(archive_runner.command(replay_id, frozen), cwd=target, env=environment,
                    timeout=300, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
     result = db.one('SELECT r.result,j.status,j.error FROM backtest_runs r JOIN jobs j ON j.id=r.id WHERE r.id=%s', (replay_id,))
     assert result['status'] == 'completed' and result['result'] == original[rid]['result'], (rid, result['error'])

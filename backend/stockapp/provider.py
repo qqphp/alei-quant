@@ -12,7 +12,7 @@ import baostock as bs
 from baostock.util import socketutil
 from baostock.common import context
 
-from . import db, jobs, universe, coverage
+from . import db, jobs, universe, coverage, universe_store
 from .catalog import BY_METHOD, DAILY_FIELDS, INDEX_FIELDS, PERIOD_FIELDS, MINUTE_FIELDS, REFERENCE_DATASETS, record_identity, validate_operation
 from .config import settings
 from .market import ready_at
@@ -193,11 +193,14 @@ class Session:
                         for index, values in enumerate(ordered):
                             key = values[1] if index == 0 else values[1] + "|source_text:" + values[5]
                             copy.write_row((values[0], key, *values[2:]))
-                additions = conn.execute("WITH added AS (INSERT INTO source_records(dataset,record_key,code,period,payload,content_hash,batch_id) "
-                                        "SELECT s.* FROM incoming_records s WHERE s.content_hash IS DISTINCT FROM "
-                                        "(SELECT r.content_hash FROM source_records r JOIN data_batches b ON b.id=r.batch_id "
-                                        "WHERE r.dataset=s.dataset AND r.record_key=s.record_key AND b.status='published' ORDER BY r.batch_id DESC LIMIT 1) "
-                                        "RETURNING dataset,period) SELECT dataset,count(*) AS count,max(period) AS latest FROM added GROUP BY dataset").fetchall()
+                if endpoint.dataset == "universe":
+                    additions = universe_store.publish(conn, batch, arguments["day"])
+                else:
+                    additions = conn.execute("WITH added AS (INSERT INTO source_records(dataset,record_key,code,period,payload,content_hash,batch_id) "
+                                            "SELECT s.* FROM incoming_records s WHERE s.content_hash IS DISTINCT FROM "
+                                            "(SELECT r.content_hash FROM source_records r JOIN data_batches b ON b.id=r.batch_id "
+                                            "WHERE r.dataset=s.dataset AND r.record_key=s.record_key AND b.status='published' ORDER BY r.batch_id DESC LIMIT 1) "
+                                            "RETURNING dataset,period) SELECT dataset,count(*) AS count,max(period) AS latest FROM added GROUP BY dataset").fetchall()
                 inserted = sum(row["count"] for row in additions)
                 for row in additions:
                     conn.execute("INSERT INTO dataset_stats(dataset,revisions,latest) VALUES(%s,%s,%s) ON CONFLICT(dataset) DO UPDATE "
@@ -205,9 +208,6 @@ class Session:
                                  (row["dataset"], row["count"], row["latest"]))
                 conn.execute("UPDATE data_batches SET status='published',fields=%s,row_count=%s,changed_count=%s,coverage=%s,published_at=now() WHERE id=%s",
                              (db.jb(fields), len(data), inserted, db.jb({"arguments": arguments, "empty": not data, "reference_only": arguments.get("adjustflag", "3") != "3", "excluded_not_ready": not_ready, "accepted_records": len(staged), "non_price_markers": non_price_markers, "collection_only_revisions": collection_revisions, "wording_variants": wording_variants, "universe_identical_duplicates": universe_duplicates, "universe_missing_names": universe_missing_names, "validation": "完整协议分页；仅发布已就绪有效行情；已核验代码变更的精确非价格行仅原样保存于批次 non_price_markers，不写行情或填造价格；复权对照样本独立保存；全市场完整度仍需证券池对照；分红仅税后说明文字变体及逐字段对应正式公告的指定源版本分开原样保留，采集身份核验不开放账本；证券池相同重复行计数保留、成员去重；名称空值保持并标记，不影响代码/交易状态成员身份"}), batch))
-                if endpoint.dataset == "universe":
-                    conn.execute("INSERT INTO universe_snapshots(batch_id,day,codes) VALUES(%s,%s,%s)",
-                                 (batch, arguments["day"], sorted({row["code"] for row in data})))
                 conn.execute("INSERT INTO latest_quotes(code,period,payload,batch_id) "
                              "SELECT DISTINCT ON(code) code,period::date,payload,batch_id FROM incoming_records WHERE dataset='bars:d' ORDER BY code,period DESC "
                              "ON CONFLICT(code) DO UPDATE SET period=excluded.period,payload=excluded.payload,batch_id=excluded.batch_id "

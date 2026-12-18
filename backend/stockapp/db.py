@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from .config import settings
+from . import universe_store
 
 
 def json_default(value):
@@ -59,6 +60,8 @@ def migrate():
         conn.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
         if conn.execute("INSERT INTO schema_migrations(version) VALUES(9) ON CONFLICT DO NOTHING").rowcount:
             rebuild(conn)
+        if conn.execute("INSERT INTO schema_migrations(version) VALUES(10) ON CONFLICT DO NOTHING").rowcount:
+            universe_store.migrate(conn)
 
 
 def latest_version():
@@ -66,12 +69,13 @@ def latest_version():
 
 
 def records(dataset, *, code=None, start=None, end=None, version=None):
+    source = "universe_records" if dataset == "universe" else "source_records"
     filters, args = ["r.dataset=%s", "b.status='published'", "r.batch_id<=%s"], [dataset, latest_version() if version is None else version]
     for column, operator, value in (("code", "=", code), ("period", ">=", start), ("period", "<=", end)):
         if value is not None:
             filters.append(f"r.{column}{operator}%s")
             args.append(value)
-    return rows("SELECT * FROM (SELECT DISTINCT ON (r.record_key) r.* FROM source_records r "
+    return rows("SELECT * FROM (SELECT DISTINCT ON (r.record_key) r.* FROM " + source + " r "
                 "JOIN data_batches b ON b.id=r.batch_id WHERE " + " AND ".join(filters) +
                 " ORDER BY r.record_key,r.batch_id DESC) q ORDER BY period,code,record_key", args)
 
@@ -81,6 +85,11 @@ def payloads(dataset, **kwargs):
 
 
 def payload_page(dataset, *, code=None, version=None, page=1, size=100):
+    if dataset == "universe":
+        with connect() as conn:
+            total, data = universe_store.payloads(conn, code, latest_version() if version is None else version,
+                                                  offset=(page-1)*size, limit=size)
+            return {"total": total, "data": list(data)}
     filters = ["r.dataset=%s", "b.status='published'", "r.batch_id<=%s"]
     args = [dataset, latest_version() if version is None else version]
     if code:
@@ -101,6 +110,11 @@ def payload_page(dataset, *, code=None, version=None, page=1, size=100):
 
 
 def stream_payloads(dataset, *, code=None, version=None):
+    if dataset == "universe":
+        with connect() as conn:
+            _, data = universe_store.payloads(conn, code, latest_version() if version is None else version)
+            yield from data
+        return
     filters, args = ["r.dataset=%s", "b.status='published'", "r.batch_id<=%s"], [dataset, latest_version() if version is None else version]
     if code:
         filters.append("r.code=%s")
