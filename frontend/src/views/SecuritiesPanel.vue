@@ -164,7 +164,7 @@ function searchPage(value: number) {
           删除所选条件
         </button>
         <p class="form-note">
-          筛选使用各证券最新入库日期；缺少估值字段的证券不会通过相应区间筛选。导出仅包含所选已保存条件；修改条件后请先保存。上市状态来自当前档案，不是历史可交易状态。
+          行情排序、估值与成交额筛选只用最近就绪交易日的数据，普通检索展示各证券最新报价。缺少估值字段的证券不会通过相应区间筛选。导出仅包含所选已保存条件；修改条件后请先保存。上市状态来自当前档案，不是历史可交易状态。
         </p>
       </form>
     </details>
@@ -205,6 +205,9 @@ function searchPage(value: number) {
                 {{ item.code_name }}
               </button>
               <small>{{ item.code }}</small>
+              <small v-if="item.quote?.date && item.quote.date !== desk.session.health.value?.market_day">
+                {{ item.quote.date }}
+              </small>
             </td>
             <td :class="changeClass(item.quote?.pctChg)">
               {{ number(item.quote?.close, item.type === '5' ? 3 : 2) }}

@@ -12,7 +12,7 @@ import baostock as bs
 from baostock.util import socketutil
 from baostock.common import context
 
-from . import db, jobs, universe
+from . import db, jobs, universe, coverage
 from .catalog import BY_METHOD, DAILY_FIELDS, INDEX_FIELDS, PERIOD_FIELDS, MINUTE_FIELDS, REFERENCE_DATASETS, record_identity, validate_operation
 from .config import settings
 from .market import ready_at
@@ -216,8 +216,7 @@ class Session:
                              "SELECT period::date,code,id,batch_id FROM source_records WHERE dataset='bars:d' AND batch_id=%s "
                              "ON CONFLICT(day,code) DO UPDATE SET source_id=excluded.source_id,batch_id=excluded.batch_id "
                              "WHERE excluded.batch_id>daily_bar_index.batch_id", (batch,))
-            jobs.log(self.job_id, f"{endpoint.label}：返回 {len(data)} 行，{inserted} 行新值，{not_ready} 行尚未就绪，{len(non_price_markers)} 行代码变更非价格标记，版本 {batch}")
-            return batch
+                coverage.on_publish(conn, batch, endpoint.dataset, arguments, additions)
         except BaseException as exc:
             db.execute("UPDATE data_batches SET status='failed',fields=%s,row_count=%s,coverage=%s WHERE id=%s",
                        (db.jb(fields), len(data), db.jb({"arguments": arguments, "error": str(exc),
@@ -227,6 +226,10 @@ class Session:
                         "protocol_complete": protocol_complete, "unparsed_values": unparsed_values,
                         "validation": "失败未发布；保留已取得解析原行和首个未解析值；协议迭代完成及接收行数不代表覆盖完整"}), batch))
             raise
+
+        # 日志故障不能把已提交的批次及其索引重新标为失败。
+        jobs.log(self.job_id, f"{endpoint.label}：返回 {len(data)} 行，{inserted} 行新值，{not_ready} 行尚未就绪，{len(non_price_markers)} 行代码变更非价格标记，版本 {batch}")
+        return batch
 
     @staticmethod
     def validate_bar(row):
@@ -274,6 +277,13 @@ def bundle(config):
 
 
 def collect(job):
+    from .services.quality import pending
+
+    target = job["config"].get("quality")
+    remaining = pending(target) if target else None
+    if target and not remaining:
+        jobs.log(job["id"], "已没有可补采的缺口，未请求数据源。")
+        return
     operations = job["config"].get("operations") or bundle(job["config"])
     operations = [validate_operation(o) for o in operations]
     digest = hashlib.sha256(db.dumps(operations).encode()).hexdigest()
@@ -293,16 +303,24 @@ def collect(job):
         for index in range(cursor, len(operations)):
             jobs.heartbeat(job["id"])
             operation = operations[index]
-            skip = False
+            skip = bool(target and operation["method"] == "query_history_k_data_plus" and operation not in remaining)
             if job["config"].get("universe_range") and operation["method"] == "query_all_stock":
                 day = operation["arguments"]["day"]
                 skip = bool(universe.snapshots(day, day, db.latest_version()))
             if not skip:
                 if source is None:
                     source = stack.enter_context(Session(job["id"]))
-                source.query(operation)
+                try:
+                    source.query(operation)
+                except SourceError as exc:
+                    if not target:
+                        raise
+                    # 单个代码无数据时其余代码仍应执行。保留失败批次，最后统一复核。
+                    jobs.log(job["id"], f"{operation['arguments'].get('code', operation['method'])}：{exc}", "error")
             jobs.heartbeat(job["id"], index+1, len(operations), {"next_operation": index+1, "operations_digest": digest})
             if index+1 < len(operations) and ((index+1-cursor) >= 100 or time.monotonic()-segment_start >= 60):
                 raise jobs.CollectionSlice(f"本段已提交 {index+1-cursor} 项操作，达到 100 项或 60 秒调度阈值；让出唯一采集通道后按检查点继续")
             time.sleep(0.15)
+    if target and pending(target):
+        raise SourceError("补采后仍存在缺口，已保留成功的数据。请在数据质量中查看剩余缺口和次数。")
 

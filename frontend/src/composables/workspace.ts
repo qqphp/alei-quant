@@ -20,9 +20,12 @@ export function createWorkspace() {
   let checking: Promise<void> | undefined
   let timer: ReturnType<typeof setInterval> | undefined
 
-  async function loadOverview() {
-    const value = await fetchOverview('/overview')
-    if (value) overview.value = value
+  async function loadOverview(day = market.marketDay.value) {
+    const value = await fetchOverview('/overview' + (day ? '?day=' + day : ''))
+    if (value) {
+      market.marketDay.value = day
+      overview.value = value
+    }
   }
   async function loadCatalogue() {
     catalogue.value = await api('/catalog')
@@ -30,7 +33,12 @@ export function createWorkspace() {
   async function loadPage(force = false) {
     const tasks: Promise<void>[] = []
     if (tab.value === 'market') {
-      if (force || !marketLoaded || overview.value.version !== health.value?.version) {
+      if (
+        force ||
+        !marketLoaded ||
+        overview.value.version !== health.value?.version ||
+        overview.value.market_summary?.latest !== health.value?.market_day
+      ) {
         tasks.push(
           loadOverview(),
           market.loadFilters(),
@@ -51,6 +59,7 @@ export function createWorkspace() {
     } else if (tab.value === 'strategies') {
       tasks.push(models.loadStrategies())
     } else if (tab.value === 'data') {
+      if (force && data.section.value === 'quality') data.qualityRefresh.value++
       tasks.push(data.loadSync(), data.loadJobs(), loadCatalogue())
       if (data.focusedJob.value && data.section.value === 'jobs')
         tasks.push(data.focusJob(data.focusedJob.value.id))
@@ -77,7 +86,12 @@ export function createWorkspace() {
       return
     }
     const active = previous.active_jobs || health.value.active_jobs
-    if (tab.value === 'market' && overview.value.version !== health.value.version && !session.busy.value) {
+    if (
+      tab.value === 'market' &&
+      (overview.value.version !== health.value.version ||
+        overview.value.market_summary?.latest !== health.value.market_day) &&
+      !session.busy.value
+    ) {
       await Promise.all([loadOverview(), market.loadStocks(true)])
     }
     if (tab.value === 'data') {
@@ -126,7 +140,7 @@ export function createWorkspace() {
     document.removeEventListener('visibilitychange', tick)
     window.removeEventListener('hashchange', followHash)
   })
-  return { session, market, data, models, research, refresh }
+  return { session, market, data, models, research, refresh, loadOverview }
 }
 
 export const WorkspaceKey: InjectionKey<ReturnType<typeof createWorkspace>> = Symbol('workspace')

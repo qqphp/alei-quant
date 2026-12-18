@@ -86,6 +86,12 @@ type ScreenerResult = {
   rule_id: string
   as_of: string
   params: Record<string, unknown>
+  eligible: number
+  skipped: number
+  missing_today: number
+  short_history: number
+  required_days: number
+  unclassified: number
   scanned: number
   matched: number
   elapsed_ms: number
@@ -104,6 +110,7 @@ function matches(ruleId: string) {
   const params = results[ruleId]?.params
   return (
     params &&
+    results[ruleId]?.as_of === health.value?.market_day &&
     params.signal_lookback === signalLookback.value &&
     params.exchange === exchange.value &&
     (ruleId !== 'macd_triple_cross' || params.align_mode === alignMode.value) &&
@@ -265,6 +272,14 @@ function asHammerLift(items: ScreenerItem[]): HammerLiftItem[] {
           </div>
 
           <template v-if="currentResult">
+            <p class="market-stats-note">
+              当日范围 {{ currentResult.eligible }} 只 · 跳过 {{ currentResult.skipped }} 只，其中
+              {{ currentResult.missing_today }} 只缺当日行情，{{ currentResult.short_history }} 只连续日线不足
+              {{ currentResult.required_days }} 个交易日。
+              <span v-if="currentResult.unclassified">
+                · 全池另有 {{ currentResult.unclassified }} 只资产类型未确认
+              </span>
+            </p>
             <div v-if="currentResult.items?.length" class="table-scroll">
               <!-- 量见地价 -->
               <table v-if="activeRuleId === 'volume_bottom_price'">
@@ -442,11 +457,15 @@ function asHammerLift(items: ScreenerItem[]): HammerLiftItem[] {
 
               <p v-else class="empty">未知规则结果格式：{{ activeRuleId }}</p>
             </div>
+            <p v-else-if="!currentResult.scanned" class="empty">没有足够数据可供扫描，请先检查数据质量。</p>
             <p v-else class="empty">最近信号回看窗口内暂无命中。可加大「信号回看」天数后重试。</p>
           </template>
           <div v-else class="empty screener-result-empty">
             <p>{{ results[selectedRule.id] ? '参数或数据版本已变化，请重新扫描。' : '尚未扫描该规则。' }}</p>
-            <p>按当前范围扫描本地 A 股日线，结果仅供研究。</p>
+            <p>
+              按 {{ health?.market_day || '最近就绪交易日' }} 的 A
+              股证券池扫描，缺少当日行情或连续历史不足的证券将被跳过。
+            </p>
           </div>
         </div>
       </section>

@@ -36,6 +36,7 @@ export function createMarket({ overview, notice, action, tab }: Session) {
   const savedFilters = ref<any[]>([]),
     selectedFilter = ref(''),
     filterName = ref('')
+  const marketDay = ref('')
   const marketAsset = ref('1'),
     marketRanking = ref('gainers')
   const marketSnapshot = computed(() => overview.value.market_summary)
@@ -227,6 +228,7 @@ export function createMarket({ overview, notice, action, tab }: Session) {
     savedFilters,
     selectedFilter,
     filterName,
+    marketDay,
     marketAsset,
     marketRanking,
     marketSnapshot,

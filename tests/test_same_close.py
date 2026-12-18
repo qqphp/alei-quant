@@ -11,7 +11,8 @@ from stockapp import db, engine, experiments, plugins
 
 
 class SameCloseTests(unittest.TestCase):
-    def simulate(self, weights, changes=None, events=None, capital=10000, timing="same_close", codes=None):
+    def simulate(self, weights, changes=None, events=None, capital=10000, timing="same_close", codes=None,
+                 missing_calendar=None):
         codes = codes or ["sh.600000"]
         days = ["2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07"]
         series = [{"date": day, "open": 9.8, "high": 10.1, "low": 9.7, "close": 10.,
@@ -39,7 +40,8 @@ class SameCloseTests(unittest.TestCase):
 
         def payloads(dataset, **kwargs):
             if dataset == "calendar":
-                return [{"calendar_date": d, "is_trading_day": "1"} for d in days]
+                return [{"calendar_date": d, "is_trading_day": "1" if d in days else "0"}
+                        for d in sorted(days + ["2026-01-03", "2026-01-04"]) if d != missing_calendar]
             if dataset == "instruments":
                 return [{"code": c, "type": "1", "ipoDate": "2000-01-01"} for c in codes]
             if dataset == "dividends":
@@ -57,6 +59,14 @@ class SameCloseTests(unittest.TestCase):
                 stack.enter_context(patch("stockapp.engine." + target, value))
             engine.backtest({"id": "offline"})
         return saved[0], contexts
+
+    def test_missing_calendar_date_stops_frozen_run(self):
+        with self.assertRaisesRegex(ValueError, "冻结交易日历"):
+            self.simulate([.95, .95, 0], missing_calendar="2026-01-06")
+
+    def test_missing_required_bar_stops_frozen_run(self):
+        with self.assertRaisesRegex(ValueError, "缺少 1 个交易日行情"):
+            self.simulate([.95, .95, 0], changes={2: {"date": "2026-01-05"}})
 
     def test_first_and_last_close_fees_t1_and_no_rebalance(self):
         result, contexts = self.simulate([.95, .95, 0])

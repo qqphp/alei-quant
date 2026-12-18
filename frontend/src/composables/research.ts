@@ -6,7 +6,11 @@ import type { Session } from './session'
 import type { Market } from './market'
 import type { Strategies } from './strategies'
 
-export function createResearchDesk({ notice, tab, catalogue }: Session, market: Market, models: Strategies) {
+export function createResearchDesk(
+  { notice, tab, catalogue, health }: Session,
+  market: Market,
+  models: Strategies
+) {
   const { activeStrategy, chosenStrategy, sameClose } = models
   const { tradeChartContext, frequency, adjustment, indicator, chooseStock } = market
   const mode = ref<'report' | 'history' | 'study'>('report')
@@ -177,6 +181,13 @@ export function createResearchDesk({ notice, tab, catalogue }: Session, market: 
     dividend_tax: 0.1,
     risk_free: 0.02,
   })
+  watch(
+    () => health.value?.market_day,
+    (day) => {
+      if (day && form.value.end === today()) form.value.end = day
+    },
+    { once: true }
+  )
   const reportResult = computed(() => report.value?.result)
   const reportMetrics = computed(() => reportResult.value?.metrics)
   const reportEtfs = computed(

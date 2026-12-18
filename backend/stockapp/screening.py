@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ConfigDict
 
 from . import db
+from .coverage import CALENDAR_SQL, cutoff
 
 
 class MarketFilter(BaseModel):
@@ -51,6 +52,12 @@ def search(filters, page, size):
         conditions.append("q.amount>=%s")
         args.append(filters.amount_min)
     column = {"code": "code", "code_name": "code_name", "close": "close", "pctChg": "pct_chg", "peTTM": "pe_ttm", "pbMRQ": "pb_mrq", "amount": "amount"}[filters.sort]
+    aligned = column not in ("code", "code_name") or any(
+        bound is not None for bound in (filters.pe_min, filters.pe_max, filters.pb_min, filters.pb_max, filters.amount_min)
+    )
+    if aligned:
+        conditions.append(f"q.period=({CALENDAR_SQL})")
+        args.extend([str(cutoff()), 1])
     order = f"{column} {filters.direction} NULLS LAST" + (",code ASC" if column != "code" else "")
     query = """WITH instruments AS (
       SELECT DISTINCT ON(r.code) r.code,r.payload FROM source_records r JOIN data_batches b ON b.id=r.batch_id

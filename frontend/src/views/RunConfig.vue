@@ -48,7 +48,7 @@ const { mode, modelParameters, form, submitRun } = desk.research
         </label>
         <label>
           结束日期
-          <input type="date" :min="form.start" v-model="form.end" required />
+          <input type="date" :min="form.start" :max="health?.market_day" v-model="form.end" required />
         </label>
       </div>
       <label>

@@ -31,7 +31,10 @@ def main(job_id):
         attempts = checkpoint.get("retry_count", 0) + 1
         checkpoint["retry_count"] = attempts
         db.execute("UPDATE jobs SET checkpoint=%s WHERE id=%s", (db.jb(checkpoint), job_id))
-        if attempts <= 3:
+        if job["config"].get("quality"):
+            jobs.finish(job_id, "failed", str(exc))
+            jobs.log(job_id, "补采连接中断，请从数据质量重新核验后补采。", "error")
+        elif attempts <= 3:
             jobs.finish(job_id, "waiting", f"{exc}；第 {attempts}/3 次退避重试")
             db.execute("UPDATE jobs SET retry_after=now()+(%s*interval '1 minute'),finished_at=NULL WHERE id=%s", (attempts, job_id))
             jobs.log(job_id, f"接收中断，{attempts} 分钟后从检查点重试；未发布当前批次。")

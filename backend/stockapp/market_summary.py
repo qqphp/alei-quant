@@ -1,17 +1,7 @@
-"""同一已核验完整交易日的市场统计；不把各证券最新报价混合排名。"""
-from datetime import datetime, timedelta
+"""只统计目标交易日实际收到的行情，不以旧报价填补缺失。"""
 from decimal import Decimal, InvalidOperation
-from zoneinfo import ZoneInfo
 
-from .market import ready_at
-
-
-INDICES = ["sh.000001", "sh.000300", "sh.000905", "sz.399001"]
-BASIC = """WITH basic AS (
-  SELECT DISTINCT ON(r.code) r.code,r.payload FROM source_records r JOIN data_batches b ON b.id=r.batch_id
-  WHERE r.dataset='instruments' AND b.status='published' AND r.batch_id<=%s
-  ORDER BY r.code,r.batch_id DESC
-) """
+from .coverage import BASIC, INDICES, counts, read_days, trading_days
 
 
 def numeric(value):
@@ -22,55 +12,37 @@ def numeric(value):
         return None
 
 
-def summarize(conn, version):
-    now = datetime.now(ZoneInfo("Asia/Shanghai"))
-    cutoff = now.date() if now >= ready_at(now.date().isoformat(), "d") else now.date() - timedelta(days=1)
-    selection = BASIC + """, snapshots AS (
-      SELECT s.day,s.codes,s.batch_id FROM universe_snapshots s WHERE s.batch_id=ANY(%s)
-        AND EXISTS(SELECT 1 FROM daily_bar_index d WHERE d.day=s.day AND d.batch_id<=%s)
-    ) SELECT s.*,coverage.expected FROM snapshots s
-    CROSS JOIN LATERAL (
-      SELECT count(*) FILTER(WHERE basic.payload->>'type' IN ('1','5')) AS expected,
-        count(*) FILTER(WHERE basic.payload->>'type' IN ('1','5') AND d.source_id IS NOT NULL) AS present,
-        count(*) FILTER(WHERE basic.code IS NULL OR basic.payload->>'type' NOT IN ('1','2','3','4','5') OR basic.payload->>'type' IS NULL) AS unknown
-      FROM unnest(s.codes) c(code) LEFT JOIN basic ON basic.code=c.code
-      LEFT JOIN daily_bar_index d ON d.day=s.day AND d.code=c.code AND d.batch_id<=%s
-    ) coverage
-    WHERE coverage.expected>0 AND coverage.expected=coverage.present AND coverage.unknown=0
-      AND (SELECT count(*) FROM daily_bar_index d WHERE d.day=s.day AND d.code=ANY(%s) AND d.batch_id<=%s)=4
-      AND (SELECT r.payload->>'is_trading_day' FROM source_records r JOIN data_batches b ON b.id=r.batch_id
-           WHERE r.dataset='calendar' AND r.period=s.day::text AND b.status='published' AND r.batch_id<=%s
-           ORDER BY r.batch_id DESC LIMIT 1)='1'
-    ORDER BY s.day DESC LIMIT 1"""
-    selected, cursor = None, cutoff + timedelta(days=1)
-    while True:
-        candidates = conn.execute("""SELECT s.day,max(s.batch_id) AS batch_id FROM universe_snapshots s JOIN data_batches b ON b.id=s.batch_id
-          WHERE b.status='published' AND s.batch_id<=%s AND s.day<%s GROUP BY s.day ORDER BY s.day DESC LIMIT 16""",
-          (version, cursor)).fetchall()
-        if not candidates:
-            break
-        selected = conn.execute(selection, (version, [row["batch_id"] for row in candidates], version,
-                                version, INDICES, version, version)).fetchone()
-        if selected:
-            break
-        cursor = candidates[-1]["day"]
-    note = "按已发布证券池、当前档案类型、原始日线及四个指数核对最近完整日；缺少证券池或日历的日期不宣称完整。涨跌按来源 pctChg，停牌不参与涨跌或排行，来源缺值单列。"
-    if not selected:
-        return {"status": "incomplete", "date": None, "version": version, "indices": [], "groups": {}, "note": note,
-                "reason": "尚无能共同核验完整的股票/ETF、四个指数及交易日历；等待来源或回填。"}
-    day = selected["day"]
-    rows = conn.execute(BASIC + """SELECT basic.payload AS basic,r.payload AS quote
-      FROM unnest(%s::text[]) c(code) JOIN basic ON basic.code=c.code
-      JOIN daily_bar_index d ON d.code=c.code AND d.day=%s AND d.batch_id<=%s
-      JOIN LATERAL (SELECT r.payload FROM source_records r
-        WHERE r.id=d.source_id AND r.batch_id=d.batch_id AND r.dataset='bars:d' AND r.code=c.code AND r.period=%s LIMIT 1) r ON TRUE
-      WHERE basic.payload->>'type' IN ('1','5') ORDER BY c.code""", (version, selected["codes"], day, version, str(day))).fetchall()
-    indices = [row["payload"] for row in conn.execute("""SELECT r.payload FROM daily_bar_index d JOIN source_records r ON r.id=d.source_id AND r.batch_id=d.batch_id
-      WHERE d.day=%s AND d.code=ANY(%s) AND d.batch_id<=%s AND r.dataset='bars:d' AND r.code=d.code AND r.period=%s ORDER BY d.code""",
-      (day, INDICES, version, str(day))).fetchall()]
-    if len(rows) != selected["expected"] or len(indices) != 4:
-        return {"status": "incomplete", "date": None, "version": version, "indices": [], "groups": {}, "note": note,
-                "reason": "日期索引与原始来源不一致，未发布统计或排名。"}
+def summarize(conn, version, day=None):
+    latest = trading_days(conn)
+    if not latest:
+        return {"status": "incomplete", "date": None, "latest": None, "version": version,
+                "indices": [], "groups": {}, "coverage": {},
+                "reason": "尚无已就绪的交易日，请先采集交易日历。"}
+    days = trading_days(conn, day or latest[0], 2)
+    if not days or day and days[0] != day:
+        raise ValueError("请选择已到日线就绪时间的交易日")
+    day = days[0]
+    snapshot = read_days(conn, [day])[0]
+    coverage = counts(snapshot)
+    indices = [r["payload"] for r in conn.execute(
+        """SELECT r.payload FROM daily_bar_index d JOIN source_records r ON r.id=d.source_id
+           WHERE d.day=%s AND d.code=ANY(%s) AND r.batch_id=d.batch_id
+             AND r.dataset='bars:d' AND r.code=d.code AND r.period=%s ORDER BY d.code""",
+        (day, INDICES, str(day)),
+    )]
+    rows = []
+    if snapshot["pool_version"]:
+        rows = conn.execute(BASIC + """
+            SELECT basic.payload AS basic,r.payload AS quote
+            FROM universe_snapshots s CROSS JOIN LATERAL unnest(s.codes) m(code)
+            JOIN basic ON basic.code=m.code
+            JOIN daily_bar_index d ON d.day=s.day AND d.code=m.code
+            JOIN source_records r ON r.id=d.source_id AND r.batch_id=d.batch_id
+            WHERE s.batch_id=%s AND basic.payload->>'type' IN ('1','5')
+              AND coalesce(basic.payload->>'ipoDate','')<=s.day::text
+              AND r.dataset='bars:d' AND r.code=d.code AND r.period=s.day::text ORDER BY m.code""",
+            (snapshot["pool_version"],),
+        ).fetchall()
     groups = {}
     for kind, label in (("1", "A 股"), ("5", "ETF")):
         group = {"asset": label, "members": 0, "trading": 0, "paused": 0, "unknown_status": 0,
@@ -105,6 +77,19 @@ def summarize(conn, version):
         group["losers"] = [item for value, item in sorted(moves, key=lambda pair: (pair[0], pair[1]["code"])) if value < 0][:10]
         group["turnover"] = [item for _, item in sorted(amounts, key=lambda pair: (-pair[0], pair[1]["code"]))][:10]
         group["amount"] = str(group["amount"])
-        groups[kind] = group
-    return {"status": "complete", "date": day, "version": version, "pool_version": selected["batch_id"],
-            "indices": indices, "groups": groups, "note": note}
+        if group["members"] != (coverage[kind]["present"] or 0):
+            raise ValueError(f"{label} 日线索引与已发布行情不一致，请检查数据质量")
+        if group["members"]:
+            groups[kind] = group
+    if len(indices) != coverage["2"]["present"]:
+        raise ValueError("指数日线索引与已发布行情不一致")
+    complete = not snapshot["unknown_codes"] and all(item["missing"] == 0 for item in coverage.values())
+    return {
+        "status": "complete" if complete else "incomplete",
+        "date": day, "latest": latest[0], "previous": days[1] if len(days) > 1 else None,
+        "version": version, "pool_version": snapshot["pool_version"],
+        "indices": indices, "groups": groups, "coverage": coverage,
+        "unknown": len(snapshot["unknown_codes"] or []),
+        "reason": None if snapshot["pool_version"] else "当日证券池未入库，股票与 ETF 暂无法统计。",
+        "note": "按当日证券池及当前档案分类，仅统计当日已入库日线。停牌不参与涨跌及排行。",
+    }

@@ -53,8 +53,12 @@ def execute(query, params=()):
 
 
 def migrate():
+    from .coverage import rebuild
+
     with connect() as conn:
         conn.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        if conn.execute("INSERT INTO schema_migrations(version) VALUES(9) ON CONFLICT DO NOTHING").rowcount:
+            rebuild(conn)
 
 
 def latest_version():

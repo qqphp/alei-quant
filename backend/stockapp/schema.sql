@@ -141,3 +141,12 @@ ON CONFLICT(day,code) DO UPDATE SET source_id=excluded.source_id,batch_id=exclud
 WHERE excluded.batch_id>daily_bar_index.batch_id;
 INSERT INTO schema_migrations(version) VALUES(8) ON CONFLICT DO NOTHING;
 
+-- 当日证券池的最新发布投影。只存分母和缺口，历史回测仍按冻结版本读取原始记录。
+CREATE TABLE IF NOT EXISTS daily_coverage (
+    day date PRIMARY KEY,
+    pool_version bigint NOT NULL REFERENCES universe_snapshots(batch_id),
+    stock_total integer NOT NULL, etf_total integer NOT NULL,
+    stock_gaps text[] NOT NULL, etf_gaps text[] NOT NULL,
+    unknown_codes text[] NOT NULL, pre_listing text[] NOT NULL
+);
+

@@ -30,7 +30,10 @@ const { updateJob, jobs, focusedJob, jobPage, jobTotal, activeJobs, logPage, loa
             <td class="mono">
               <button class="text-button" @click="action(() => focusJob(job.id))">{{ job.id.slice(0, 8) }}</button>
             </td>
-            <td>{{ job.kind === 'collect' ? '数据采集' : '策略回测' }}</td>
+            <td>
+              {{ job.quality ? '缺口补采' : job.kind === 'collect' ? '数据采集' : '策略回测' }}
+              <small v-if="job.quality">{{ job.quality.day }}</small>
+            </td>
             <td>
               <span class="status" :class="job.status">{{ statusNames[job.status] }}</span>
             </td>
@@ -49,7 +52,7 @@ const { updateJob, jobs, focusedJob, jobPage, jobTotal, activeJobs, logPage, loa
                 取消
               </button>
               <button
-                v-if="['failed', 'cancelled', 'interrupted'].includes(job.status)"
+                v-if="!job.quality && ['failed', 'cancelled', 'interrupted'].includes(job.status)"
                 class="text-button"
                 :disabled="busy"
                 @click="action(() => updateJob(job.id, 'retry'))"

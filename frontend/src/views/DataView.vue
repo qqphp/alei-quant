@@ -6,6 +6,7 @@ import { Activity, Database, Layers3 } from '@lucide/vue'
 import CollectionPanel from './CollectionPanel.vue'
 import SyncPanel from './SyncPanel.vue'
 import UniversePanel from './UniversePanel.vue'
+import QualityPanel from './QualityPanel.vue'
 import TaskPanel from './TaskPanel.vue'
 import CatalogPanel from './CatalogPanel.vue'
 import DatasetPanel from './DatasetPanel.vue'
@@ -15,6 +16,7 @@ const { section, activeJobs } = desk.data
 const choices = [
   { id: 'collect', name: '手动采集' },
   { id: 'sync', name: '定时同步' },
+  { id: 'quality', name: '数据质量' },
   { id: 'universe', name: '回填与证券池' },
   { id: 'jobs', name: '任务队列' },
   { id: 'browse', name: '数据浏览' },
@@ -62,6 +64,7 @@ function selectSection(id: typeof section.value) {
     <CollectionPanel v-if="section === 'collect'" />
     <SyncPanel v-else-if="section === 'sync'" />
     <UniversePanel v-else-if="section === 'universe'" />
+    <QualityPanel v-else-if="section === 'quality'" />
     <TaskPanel v-else-if="section === 'jobs'" />
     <CatalogPanel v-else-if="section === 'catalog'" />
     <DatasetPanel v-else />

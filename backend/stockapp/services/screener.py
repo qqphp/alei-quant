@@ -5,43 +5,29 @@ from itertools import groupby
 
 from fastapi import HTTPException
 
-from .. import db
+from .. import db, coverage
 from .. import screener_rules as rules
 
 
-def _trading_days(conn, limit):
-    # 按 (day, code) 主键逐日向前定位，避免为去重扫描数百万行。
+def _universe(conn, day, exchange, limit):
+    pool = conn.execute("SELECT pool_version,cardinality(unknown_codes) AS unknown FROM daily_coverage WHERE day=%s",
+                        (day,)).fetchone()
+    if not pool:
+        raise HTTPException(400, f"{day} 证券池未入库，请在数据中心的数据质量中补采")
     rows = conn.execute(
-        """WITH RECURSIVE days(day, n) AS (
-             SELECT max(day), 1 FROM daily_bar_index
-             UNION ALL
-             SELECT (SELECT max(day) FROM daily_bar_index WHERE day < days.day), n+1
-             FROM days WHERE day IS NOT NULL AND n < %s
-           ) SELECT day::text AS day FROM days WHERE day IS NOT NULL ORDER BY day""",
-        (limit,),
-    ).fetchall()
-    return [row["day"] for row in rows]
-
-
-def _universe(conn, exchange, limit):
-    rows = conn.execute(
-        """WITH instruments AS (
-             SELECT DISTINCT ON (r.code) r.code, r.payload
-             FROM source_records r JOIN data_batches b ON b.id=r.batch_id
-             WHERE r.dataset='instruments' AND b.status='published'
-             ORDER BY r.code,r.batch_id DESC
-           )
-           SELECT i.code, COALESCE(i.payload->>'code_name','') AS name,
-                  q.period::text AS latest_period, q.close::float8 AS latest_close
-           FROM instruments i LEFT JOIN latest_quotes q ON q.code=i.code
-           WHERE i.payload->>'type'='1' AND i.code LIKE %s
+        coverage.BASIC + """
+           SELECT i.code, COALESCE(i.payload->>'code_name','') AS name
+           FROM universe_snapshots s CROSS JOIN LATERAL unnest(s.codes) m(code)
+           JOIN basic i ON i.code=m.code
+           WHERE s.batch_id=%s AND i.payload->>'type'='1' AND i.code LIKE %s
+             AND coalesce(i.payload->>'ipoDate','')<=s.day::text
            ORDER BY i.code LIMIT %s""",
-        (exchange + ".%" if exchange else "%", limit),
+        (pool["pool_version"], exchange + ".%" if exchange else "%", limit),
     ).fetchall()
-    return {row["code"]: row for row in rows}
+    return {row["code"]: row for row in rows}, pool["unknown"]
 
 
-def _series(conn, codes, start):
+def _series(conn, codes, days):
     # Stream one security at a time instead of materializing the market in Python.
     with conn.cursor(name="screener_bars") as cursor:
         cursor.execute(
@@ -49,10 +35,12 @@ def _series(conn, codes, start):
                       r.payload->>'open' AS open, r.payload->>'high' AS high,
                       r.payload->>'low' AS low, r.payload->>'close' AS close,
                       r.payload->>'volume' AS volume
-               FROM daily_bar_index i JOIN source_records r ON r.id=i.source_id
-               WHERE i.day >= %s AND i.code=ANY(%s)
+               FROM daily_bar_index i
+               JOIN LATERAL (SELECT payload FROM source_records WHERE id=i.source_id LIMIT 1) r ON true
+               WHERE i.day BETWEEN %s AND %s AND i.day=ANY(%s::date[])
+                 AND i.code IN (SELECT unnest(%s::text[]))
                ORDER BY i.code,i.day""",
-            (start, codes),
+            (days[0], days[-1], days, codes),
         )
         for code, rows in groupby(cursor, key=lambda row: row["code"]):
             yield code, list(rows)
@@ -120,13 +108,27 @@ def run_screener(rule_id: str, *, signal_lookback: int = rules.SIGNAL_LOOKBACK_D
     scanned = 0
     with db.connect() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        days = _trading_days(conn, history + signal_lookback + 10)
-        if len(days) < minimum:
-            raise HTTPException(400, "本地日线交易日不足，无法按规则扫描")
-        dates = set(days[-signal_lookback:])
-        universe = _universe(conn, exchange, limit)
-        for code, series in _series(conn, list(universe), days[0]):
-            if len(series) < minimum:
+        days = list(reversed(coverage.trading_days(conn, limit=history + signal_lookback + 10)))
+        if not days:
+            raise HTTPException(400, "请先采集已就绪的交易日历")
+        as_of = str(days[-1])
+        dates = set(map(str, days[-signal_lookback:]))
+        universe, unclassified = _universe(conn, days[-1], exchange, limit)
+        required = max(minimum, history) + signal_lookback - 1
+        date_order = {str(day): i for i, day in enumerate(days)}
+        current = 0
+        for code, series in _series(conn, list(universe), days):
+            if series[-1]["date"] != as_of:
+                continue
+            current += 1
+            # 只使用连续交易日的尾段，不把缺失日两侧的行情视为相邻 K 线。
+            start = 0
+            for index in range(len(series) - 2, -1, -1):
+                if date_order[series[index]["date"]] != len(days) - len(series) + index:
+                    start = index + 1
+                    break
+            series = series[start:]
+            if len(series) < required:
                 continue
             scanned += 1
             if rule_id == rules.RULE_MACD_TRIPLE_CROSS:
@@ -137,13 +139,20 @@ def run_screener(rule_id: str, *, signal_lookback: int = rules.SIGNAL_LOOKBACK_D
             if hit and rule_id == rules.RULE_VOLUME_BOTTOM_PRICE and require_mild:
                 hit = rules.latest_hit_in_lookback([h for h in hits if h.mild], dates) or hit
             if hit:
-                items.append({**universe[code], **_hit_fields(hit)})
+                items.append({**universe[code], **_hit_fields(hit), "latest_period": as_of,
+                              "latest_close": float(series[-1]["close"])})
     items.sort(key=lambda x: (x["buy_date"], x["code"]), reverse=True)
     return {
         "rule_id": rule_id,
-        "as_of": days[-1],
+        "as_of": as_of,
+        "eligible": len(universe),
+        "skipped": len(universe) - scanned,
+        "missing_today": len(universe) - current,
+        "short_history": current - scanned,
+        "required_days": required,
+        "unclassified": unclassified,
         "params": {**params, "signal_lookback": signal_lookback, "exchange": exchange or "",
-                   "limit": limit, "history_days": len(days), "start_day": days[0]},
+                   "limit": limit, "history_days": len(days), "start_day": str(days[0])},
         "scanned": scanned,
         "matched": len(items),
         "elapsed_ms": int((time.perf_counter() - started) * 1000),

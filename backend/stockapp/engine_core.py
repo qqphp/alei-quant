@@ -77,6 +77,13 @@ def backtest(job):
     daily_lookback = lookback if frequency == "d" else 1
     if len(prior_calendar) < daily_lookback:
         raise ValueError("交易日历不覆盖完整预热窗口，请采集更早日历")
+    # 单只证券和基准均以冻结日历校验。不能因日历漏了一天而把同行情缺口同步跳过。
+    first_day = date.fromisoformat(prior_calendar[-daily_lookback])
+    expected_days = (date.fromisoformat(end) - first_day).days + 1
+    window = [r for r in calendar_rows if str(first_day) <= r["calendar_date"] <= end]
+    if (len({r["calendar_date"] for r in window}) != expected_days
+            or any(r["is_trading_day"] not in ("0", "1") for r in window)):
+        raise ValueError("冻结交易日历在预热或回测区间存在缺口，请补采日历后新建回测")
     universe_input = HistoricalUniverse(calendar if frequency == 'd' else [prior_calendar[-1]]+calendar, version) if 'universe' in run['strategy']['manifest'].get('datasets',[]) else None
     bars, histories, dividends = {}, {}, {}
     basic = {r["code"]: r for r in db.payloads("instruments", version=version)}

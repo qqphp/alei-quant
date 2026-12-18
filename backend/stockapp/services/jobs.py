@@ -10,7 +10,7 @@ def list_jobs(page: int, size: int, paged: bool):
     with db.connect() as conn:
         conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         records = conn.execute(
-            "SELECT id,kind,status,progress,total,error,created_at,started_at,finished_at,heartbeat_at,cancel_requested "
+            "SELECT id,kind,config->'quality' AS quality,status,progress,total,error,created_at,started_at,finished_at,heartbeat_at,cancel_requested "
             "FROM jobs WHERE status IN ('queued','running','waiting') OR id IN "
             "(SELECT id FROM jobs WHERE status NOT IN ('queued','running','waiting') ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s) "
             "ORDER BY (status IN ('queued','running','waiting')) DESC,created_at DESC,id DESC",
@@ -61,9 +61,9 @@ def cancel_job(job_id: UUID):
 def retry_job(job_id: UUID):
     updated = db.execute(
         "UPDATE jobs SET status='queued',cancel_requested=false,error=NULL,finished_at=NULL,retry_after=NULL,"
-        "checkpoint=checkpoint-'retry_count' WHERE id=%s AND status IN ('failed','cancelled','interrupted')",
+        "checkpoint=checkpoint-'retry_count' WHERE id=%s AND NOT(config ? 'quality') AND status IN ('failed','cancelled','interrupted')",
         (job_id,),
     )
     if not updated:
-        raise ValueError("仅失败、取消或中断任务可重跑")
+        raise ValueError("仅失败、取消或中断任务可重跑。补采任务请从数据质量重新核验。")
     return {"job_id": str(job_id)}
