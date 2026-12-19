@@ -6,7 +6,7 @@ import re
 from fastapi.responses import StreamingResponse
 
 from .. import db, jobs
-from ..catalog import catalogue, BY_METHOD, REFERENCE_DATASETS, validate_operation
+from ..catalog import catalogue, BY_METHOD, REFERENCE_DATASETS, validate_operations
 from ..macro import MACRO_POLICIES, describe as describe_macro, policy as macro_policy
 from ..interface_support import capabilities
 
@@ -111,5 +111,5 @@ def collect(config: dict, *, start, end, codes, operations: list):
     if start > end or not codes and not operations:
         raise ValueError("请提供股票池或接口操作，并检查日期范围")
     config = dict(config)
-    config["operations"] = [validate_operation(o) for o in operations]
+    config["operations"] = validate_operations(operations, codes, config.get("frequency", "d"))
     return {"job_id": jobs.submit_collection(config)}

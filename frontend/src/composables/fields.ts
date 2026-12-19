@@ -85,7 +85,7 @@ function fieldUnit(field: string) {
   if (field === 'statMonth') return '月'
   if (field.endsWith('Date') || field === 'date' || field === 'calendar_date') return 'YYYY-MM-DD'
   if (
-    ['code_name', 'industry', 'industryClassification', 'profitForcastAbstract', 'dividCashStock'].includes(field)
+    ['code_name', 'industry', 'industryClassification', 'profitForcastType', 'profitForcastAbstract', 'dividCashStock'].includes(field)
   )
     return '来源文本'
   if (
@@ -97,7 +97,6 @@ function fieldUnit(field: string) {
       'isST',
       'is_trading_day',
       'adjustflag',
-      'profitForcastType',
     ].includes(field)
   )
     return '编码原值（见含义）'

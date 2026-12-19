@@ -3,133 +3,189 @@
     "file": "stockBasic.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/stockBasic.md",
     "method": "POST",
-    "bytes": 2114,
-    "sha256": "f8d5ba4ff8f3f664dc7f3fa8205a03e7827aa025044f16e4aa41aa5d3f0f70c8"
+    "bytes": 2507,
+    "sha256": "11bda56d25bc19af78fe13eb2943e7be3a10dd4bbfcc63a14c47685391913b9e"
   },
   {
     "file": "StockBasicInfoAPI.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/StockBasicInfoAPI.md",
     "method": "POST",
-    "bytes": 3149,
-    "sha256": "91776c0baa6cb59c1d597f08d46e63c38c2365f2d68b05b63437963e7c6612c3"
+    "bytes": 3770,
+    "sha256": "036b450c6dfe080b62ac0d88f3d8dc926c0de2e3a9a5b1859b7d2893042ba894"
   },
   {
     "file": "dividInfo.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/dividInfo.md",
     "method": "POST",
-    "bytes": 4047,
-    "sha256": "b3b60b2044899f35aefc40ddca023a69883204ba55d5754049e7fc8593a6f2a1"
+    "bytes": 4764,
+    "sha256": "07c4f25117e84a231e932b0a1c9a8b47a65d3e2d57661cdfbca8d1d6aea700d5"
   },
   {
     "file": "factorInfo.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/factorInfo.md",
     "method": "POST",
-    "bytes": 2789,
-    "sha256": "6820224b59a62b5e96b3347e0342263f0f9fb448a00a5c4ce1e61d2857b8984b"
+    "bytes": 3596,
+    "sha256": "22c9eaa086be48508c06d76a499040a92e5f30a4ba509bd8adc843e235ebb85f"
   },
   {
     "file": "stockIndustry.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/stockIndustry.md",
     "method": "POST",
-    "bytes": 1922,
-    "sha256": "c465300588502ffd0c6b2d5dc45c5412194ad8ae9c0260f5a34dca5de3266e50"
+    "bytes": 2525,
+    "sha256": "a3dbc5207deaf59f1512601b066a0cd42fae92199d1eec63734e27edca4749bf"
   },
   {
     "file": "pythonAPI.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/pythonAPI.md",
     "method": "POST",
-    "bytes": 72580,
-    "sha256": "0437dafc182f56094876bb2d15e5045b60c15ab5322ea0b716925ef61a1c0f4a"
+    "bytes": 99853,
+    "sha256": "97319e66902b87a32f45716a8d01145d826c3415243323abab6f9a7322dee1a2"
   },
   {
     "file": "depositRate.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/depositRate.md",
     "method": "POST",
-    "bytes": 3203,
-    "sha256": "a9f9ea1408ffa20ddf754259f89811e3ea5faa4f9551e095695375fa824a6e37"
+    "bytes": 4016,
+    "sha256": "2f230af02fb52ecae83c0ea8a684b9fb3358285a58912464598ff6640f02b6fb"
   },
   {
     "file": "loanRate.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/loanRate.md",
     "method": "POST",
-    "bytes": 2533,
-    "sha256": "65751fb2260499c7258ca76f005c07e962e8f4a52679af2c703819f822e4f526"
+    "bytes": 3224,
+    "sha256": "6ffe2e471f9c7e2ef5dd79319a43a1571cfddbcdff292efc65bccba6b71d49b2"
   },
   {
     "file": "reserveRatio.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/reserveRatio.md",
     "method": "POST",
-    "bytes": 2760,
-    "sha256": "48de57a805b7a8405dca107d2e05ba5b5a2041e8f9cc19c8c9ecab175c17219d"
+    "bytes": 3324,
+    "sha256": "f078d0cb1005b003b4af62c7c78a8781795bad399c98a4b5222c72ec2134a951"
   },
   {
     "file": "supplyData.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/supplyData.md",
     "method": "POST",
-    "bytes": 2681,
-    "sha256": "a3ffe27e67df4c2d37989cbe0285e8d4836ed3b013f2da0cbd2c49c5e6168519"
+    "bytes": 3263,
+    "sha256": "1d993677cc4a3197804493798a5433e0cbb16ee9641e483e2a92cd7170885a35"
   },
   {
     "file": "supplyDataYear.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/supplyDataYear.md",
     "method": "POST",
-    "bytes": 2260,
-    "sha256": "7aaaa90e571736cb075c90ca0a0e07b22863d49a379af4795e7c259ef54872e9"
+    "bytes": 2571,
+    "sha256": "38f7bb9fcebb39916765c6ad2c12e1ac4082ecf200970fd0e69ce6222dfae551"
   },
   {
     "file": "seasonProfit.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonProfit.md",
     "method": "POST",
-    "bytes": 2685,
-    "sha256": "1d51b4abbd8db3f05934fc58b339a639978438f4cfaad5632d12240f20275afd"
+    "bytes": 3406,
+    "sha256": "83c42dc6dac98a559083725561ababb00c46b0bdfa9c1a79740a5124052bd265"
   },
   {
     "file": "seasonExpress.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonExpress.md",
     "method": "POST",
-    "bytes": 3773,
-    "sha256": "030379aac1cd5a78b72521b096f52c8b58e0d5e0e7925b709b5c87f19d150db3"
+    "bytes": 4387,
+    "sha256": "19881991e9ee68a95d5063f764352a690d40fef6fcc078499414f399140c70a5"
   },
   {
     "file": "seasonBalance.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonBalance.md",
     "method": "POST",
-    "bytes": 2442,
-    "sha256": "8b157300060ae0c33c6c3bcb747ecc6488f2c54a7e5a59f29eaeb5d165e63d63"
+    "bytes": 3232,
+    "sha256": "45281e737ffa27f13f5a1d7f223843eb93669cee3b4126869d2c6b5737beabe5"
   },
   {
     "file": "seasonGrowth.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonGrowth.md",
     "method": "POST",
-    "bytes": 2684,
-    "sha256": "3be700e9ac875e40454add8c9d2cdb825c6dba785e3aaebb38d9e8aba0ec1ab1"
+    "bytes": 3479,
+    "sha256": "d5cb606c89274cb29616df8749297650b4cee1b8a9156647b4afcb2470378af1"
   },
   {
     "file": "seasonOperation.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonOperation.md",
     "method": "POST",
-    "bytes": 2816,
-    "sha256": "53da9ba813c249fcb5a44f52d37d308d45188fa29da9f3e2836fb4b024c38b04"
+    "bytes": 3570,
+    "sha256": "497fadb602ac5e051defd9899bf3dd27e5e50a1fffc9da2dff57d562f669d598"
   },
   {
     "file": "seasonCashFlow.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonCashFlow.md",
     "method": "POST",
-    "bytes": 2589,
-    "sha256": "fde08f2d70215d492d1f2a52cc92a49692c2853395d144e32951910f83f96cd0"
+    "bytes": 3378,
+    "sha256": "7e5a05cbfccfcd69ed55e97aa4fa935c9844098853f8c98f09ebc694fbc89f3f"
   },
   {
     "file": "seasonDupont.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonDupont.md",
     "method": "POST",
-    "bytes": 3497,
-    "sha256": "1c4bcb18f258e17e375ce4074124843a055341f041c1dd0d6a334d01c526dc14"
+    "bytes": 4398,
+    "sha256": "28e7e79626c1fdae5e1045640168da662d700931a3c598681b085305d5773ca3"
   },
   {
     "file": "seasonForecast.md",
     "url": "https://www.baostock.com/helpdocs/api/markdown/seasonForecast.md",
     "method": "POST",
-    "bytes": 3333,
-    "sha256": "d6eb2feb488eb08d5da58a199421dd705921cd1f31fdfca305019675f6c4fdcf"
+    "bytes": 3919,
+    "sha256": "4c76d59e460d28a18ee108955b0a97036bacaba828948608efa4d5bfaebc82e2"
+  },
+  {
+    "file": "stockKData.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/stockKData.md",
+    "method": "POST",
+    "bytes": 16292,
+    "sha256": "2cdd9a72c54b18e5c7152ddce008d4e0af3e9cba53a5cd69577fc7c3e759ffd0"
+  },
+  {
+    "file": "DailyUpdates.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/DailyUpdates.md",
+    "method": "POST",
+    "bytes": 14108,
+    "sha256": "c2985c1df7f88ed33325a40414477374d2683988d36968a285b1d713bdab4ff9"
+  },
+  {
+    "file": "indexData.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/indexData.md",
+    "method": "POST",
+    "bytes": 6054,
+    "sha256": "bb4b925e4dea1cb257841d54675e237f741b07eacb93158265991b1de7d4d498"
+  },
+  {
+    "file": "sz50Stock.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/sz50Stock.md",
+    "method": "POST",
+    "bytes": 2028,
+    "sha256": "a1dac857f53dfd4fd660e0242f805eadccddfaee63aee5e27527f1dbaf5ac314"
+  },
+  {
+    "file": "hs300Stock.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/hs300Stock.md",
+    "method": "POST",
+    "bytes": 2069,
+    "sha256": "138c82ce41953713ba5fd4f1bd72a8074ecf9333c1ebe61efb372df474b94379"
+  },
+  {
+    "file": "zz500Stock.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/zz500Stock.md",
+    "method": "POST",
+    "bytes": 2072,
+    "sha256": "7b26e3c07e6e96c197f2887cbde77202f0b5bb93bfbf910c6059e1f9a6c281d4"
+  },
+  {
+    "file": "baostock_error_codes.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/baostock_error_codes.md",
+    "method": "POST",
+    "bytes": 16034,
+    "sha256": "ae96e12e4a866cd722947b6ee675d88c8fc4f550473314f5e4abaaadff8d9c24"
+  },
+  {
+    "file": "valuationDaily.md",
+    "url": "https://www.baostock.com/helpdocs/api/markdown/valuationDaily.md",
+    "method": "POST",
+    "bytes": 2738,
+    "sha256": "690ea7f15b58260f5afe25fc8162aaf6fe1310ee1e241078001211c40b648a44"
   }
 ]

@@ -4,7 +4,7 @@ from datetime import date
 from uuid import uuid4
 
 from .. import db
-from ..catalog import DAILY_FIELDS, INDEX_FIELDS
+from ..catalog import bar_fields
 from ..coverage import BASIC, ETF_DAILY_START, INDICES, counts, read_days, trading_days
 
 BULK = {"1": "query_daily_history_k_AStock", "5": "query_daily_history_k_ETF"}
@@ -47,6 +47,7 @@ def repair_activity(conn, days):
            ORDER BY job_id,method,arguments,id DESC""", (history_ids,),
     ).fetchall()
     methods = {v: k for k, v in BULK.items()}
+    etfs = {r["code"] for r in conn.execute(BASIC + "SELECT code FROM basic WHERE payload->>'type'='5'").fetchall()} if batches else set()
     methods.update(query_all_stock="pool", query_stock_basic="basic")
     for batch in sorted(batches, key=lambda r: r["id"]):
         args = batch["arguments"]
@@ -54,7 +55,7 @@ def repair_activity(conn, days):
         last = args.get("end_date", first if args else ordered[-1])
         kind = methods.get(batch["method"])
         if not kind:
-            kind = "2" if args.get("code") in INDICES else "1" if args.get("fields") == DAILY_FIELDS else "5"
+            kind = "2" if args.get("code") in INDICES else "5" if args.get("code") in etfs else "1"
         for day in ordered[bisect_left(ordered, first):bisect_right(ordered, last)]:
             key = day, kind
             rounds.setdefault(key, set()).add(batch["job_id"])
@@ -145,9 +146,9 @@ def _operations(row, asset, issues):
     # 大面积缺失用当日批量接口，避免为全市场逐只发起数千次请求。
     if asset in BULK and len(codes) > 20:
         return [{"method": BULK[asset], "arguments": {"date": day}}]
-    fields = {"1": DAILY_FIELDS, "5": INDEX_FIELDS + ",tradestatus", "2": INDEX_FIELDS}
+    fields = bar_fields(asset, "d")
     return [{"method": "query_history_k_data_plus",
-             "arguments": {"code": code, "fields": fields[asset],
+             "arguments": {"code": code, "fields": fields,
                            "start_date": day, "end_date": day, "frequency": "d", "adjustflag": "3"}}
             for code in codes]
 

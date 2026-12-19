@@ -157,6 +157,12 @@ function selectFrequency(event: Event) {
             />
           </label>
         </div>
+        <p v-if="method === 'query_history_k_data_plus'" class="form-note">
+          至少填写 date,code,open,high,low,close,adjustflag，分钟线还需 time。不复权采集会按证券类型和周期补全字段。指数仅支持不复权日、周、月线。
+        </p>
+        <p v-if="['query_deposit_rate_data', 'query_loan_rate_data'].includes(method)" class="form-note">
+          基准利率数据仅更新至 2015 年。请选取历史日期，2016 年起的区间会返回空结果。
+        </p>
         <details>
           <summary>查看接口参数</summary>
           <code class="signature">{{ selectedEndpoint?.signature }}</code>

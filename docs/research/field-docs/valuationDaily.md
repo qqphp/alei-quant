@@ -1,9 +1,8 @@
-
 ## 估值指标(日频)
 
 ## 沪深A股估值指标(日频) 示例
 
-通过query_history_k_data_plus()获取沪深A股估值指标(日频)数据（指数未提供估值数据），未提供周、月估值数据。示例数据：[<button>下载</button>](helpdocs/csv/history_A_stock_valuation_indicator_data.xlsx)
+通过query_history_k_data_plus()获取沪深A股估值指标(日频)数据（指数未提供估值数据），未提供周、月估值数据。示例数据：[下载](https://www.baostock.com/helpdocs/csv/history_A_stock_valuation_indicator_data.xlsx)
     
 
 ```python
@@ -43,7 +42,12 @@
     bs.logout()
 ```
 
-    
+**说明：**
+
+* 估值字段（peTTM、pbMRQ、psTTM、pcfNcfTTM）**仅日线提供**，周线、月线、分钟线均不返回；ETF、指数不提供估值数据；
+* 当公司亏损、净利润/净资产/营业收入为负或数据缺失时，对应估值字段返回空字符串，而非 0 或负数，使用前需做空值判断；
+* 停牌日、退市后或财报尚未披露的区间，估值字段同样可能为空字符串；这部分空值不应按 0 参与计算；
+* 估值数据按日更新，随日K线数据同时更新。
 
 返回数据说明
 
@@ -55,7 +59,4 @@
  peTTM     | 滚动市盈率  | 精度：小数点后4位   
  psTTM     | 滚动市销率  | 精度：小数点后4位   
  pcfNcfTTM | 滚动市现率  | 精度：小数点后4位   
- pbMRQ     | 市净率  | 精度：小数点后4位   
-
-
-
+ pbMRQ     | 市净率  | 精度：小数点后4位

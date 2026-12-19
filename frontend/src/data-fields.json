@@ -7,104 +7,104 @@
   },
   "demandDepositRate": {
     "label": "活期存款(不定期)",
-    "unit": "",
-    "description": "活期存款(不定期)",
+    "unit": "年化 % 原值",
+    "description": "活期存款(不定期)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "fixedDepositRate3Month": {
     "label": "定期存款(三个月)",
-    "unit": "",
-    "description": "定期存款(三个月)",
+    "unit": "年化 % 原值",
+    "description": "定期存款(三个月)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "fixedDepositRate6Month": {
     "label": "定期存款(半年)",
-    "unit": "",
-    "description": "定期存款(半年)",
+    "unit": "年化 % 原值",
+    "description": "定期存款(半年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "fixedDepositRate1Year": {
     "label": "定期存款整存整取(一年)",
-    "unit": "",
-    "description": "定期存款整存整取(一年)",
+    "unit": "年化 % 原值",
+    "description": "定期存款整存整取(一年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "fixedDepositRate2Year": {
     "label": "定期存款整存整取(二年)",
-    "unit": "",
-    "description": "定期存款整存整取(二年)",
+    "unit": "年化 % 原值",
+    "description": "定期存款整存整取(二年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "fixedDepositRate3Year": {
     "label": "定期存款整存整取(三年)",
-    "unit": "",
-    "description": "定期存款整存整取(三年)",
+    "unit": "年化 % 原值",
+    "description": "定期存款整存整取(三年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "fixedDepositRate5Year": {
     "label": "定期存款整存整取(五年)",
-    "unit": "",
-    "description": "定期存款整存整取(五年)",
+    "unit": "年化 % 原值",
+    "description": "定期存款整存整取(五年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "installmentFixedDepositRate1Year": {
     "label": "零存整取、整存零取、存本取息定期存款(一年)",
-    "unit": "",
-    "description": "零存整取、整存零取、存本取息定期存款(一年)",
+    "unit": "年化 % 原值",
+    "description": "零存整取、整存零取、存本取息定期存款(一年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "installmentFixedDepositRate3Year": {
     "label": "零存整取、整存零取、存本取息定期存款(三年)",
-    "unit": "",
-    "description": "零存整取、整存零取、存本取息定期存款(三年)",
+    "unit": "年化 % 原值",
+    "description": "零存整取、整存零取、存本取息定期存款(三年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "installmentFixedDepositRate5Year": {
     "label": "零存整取、整存零取、存本取息定期存款(五年)",
-    "unit": "",
-    "description": "零存整取、整存零取、存本取息定期存款(五年)",
+    "unit": "年化 % 原值",
+    "description": "零存整取、整存零取、存本取息定期存款(五年)。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=depositRate.md"
   },
   "loanRate6Month": {
     "label": "6个月贷款利率",
-    "unit": "",
-    "description": "6个月贷款利率",
+    "unit": "年化 % 原值",
+    "description": "6个月贷款利率。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=loanRate.md"
   },
   "loanRate6MonthTo1Year": {
     "label": "6个月至1年贷款利率",
-    "unit": "",
-    "description": "6个月至1年贷款利率",
+    "unit": "年化 % 原值",
+    "description": "6个月至1年贷款利率。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=loanRate.md"
   },
   "loanRate1YearTo3Year": {
     "label": "1年至3年贷款利率",
-    "unit": "",
-    "description": "1年至3年贷款利率",
+    "unit": "年化 % 原值",
+    "description": "1年至3年贷款利率。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=loanRate.md"
   },
   "loanRate3YearTo5Year": {
     "label": "3年至5年贷款利率",
-    "unit": "",
-    "description": "3年至5年贷款利率",
+    "unit": "年化 % 原值",
+    "description": "3年至5年贷款利率。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=loanRate.md"
   },
   "loanRateAbove5Year": {
     "label": "5年以上贷款利率",
-    "unit": "",
-    "description": "5年以上贷款利率",
+    "unit": "年化 % 原值",
+    "description": "5年以上贷款利率。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=loanRate.md"
   },
   "mortgateRateBelow5Year": {
     "label": "5年以下住房公积金贷款利率",
-    "unit": "",
-    "description": "5年以下住房公积金贷款利率",
+    "unit": "年化 % 原值",
+    "description": "5年以下住房公积金贷款利率。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=loanRate.md"
   },
   "mortgateRateAbove5Year": {
     "label": "5年以上住房公积金贷款利率",
-    "unit": "",
-    "description": "5年以上住房公积金贷款利率",
+    "unit": "年化 % 原值",
+    "description": "5年以上住房公积金贷款利率。例如 0.35 表示年利率 0.35%。数据截至 2015 年。",
     "source": "https://www.baostock.com/mainContent?file=loanRate.md"
   },
   "effectiveDate": {
@@ -115,26 +115,26 @@
   },
   "bigInstitutionsRatioPre": {
     "label": "人民币存款准备金率：大型存款类金融机构 调整前",
-    "unit": "",
-    "description": "人民币存款准备金率：大型存款类金融机构 调整前",
+    "unit": "% 原值",
+    "description": "人民币存款准备金率：大型存款类金融机构 调整前。例如 15.5 表示 15.5%，公告日与生效日分别记录。",
     "source": "https://www.baostock.com/mainContent?file=reserveRatio.md"
   },
   "bigInstitutionsRatioAfter": {
     "label": "人民币存款准备金率：大型存款类金融机构 调整后",
-    "unit": "",
-    "description": "人民币存款准备金率：大型存款类金融机构 调整后",
+    "unit": "% 原值",
+    "description": "人民币存款准备金率：大型存款类金融机构 调整后。例如 15.5 表示 15.5%，公告日与生效日分别记录。",
     "source": "https://www.baostock.com/mainContent?file=reserveRatio.md"
   },
   "mediumInstitutionsRatioPre": {
     "label": "人民币存款准备金率：中小型存款类金融机构 调整前",
-    "unit": "",
-    "description": "人民币存款准备金率：中小型存款类金融机构 调整前",
+    "unit": "% 原值",
+    "description": "人民币存款准备金率：中小型存款类金融机构 调整前。例如 15.5 表示 15.5%，公告日与生效日分别记录。",
     "source": "https://www.baostock.com/mainContent?file=reserveRatio.md"
   },
   "mediumInstitutionsRatioAfter": {
     "label": "人民币存款准备金率：中小型存款类金融机构 调整后",
-    "unit": "",
-    "description": "人民币存款准备金率：中小型存款类金融机构 调整后",
+    "unit": "% 原值",
+    "description": "人民币存款准备金率：中小型存款类金融机构 调整后。例如 15.5 表示 15.5%，公告日与生效日分别记录。",
     "source": "https://www.baostock.com/mainContent?file=reserveRatio.md"
   },
   "code": {
@@ -146,7 +146,7 @@
   "statDate": {
     "label": "报告期",
     "unit": "",
-    "description": "财报统计的季度的最后一天, 比如2017-03-31, 2017-06-30",
+    "description": "财报季度末日期，第四季度对应年报。历史查询可能返回修订后的数据，不能据此认定首次披露值。",
     "source": "https://www.baostock.com/mainContent?file=seasonProfit.md"
   },
   "currentRatio": {
@@ -290,18 +290,18 @@
   "performanceExpUpdateDate": {
     "label": "业绩快报披露日(最新)",
     "unit": "",
-    "description": "业绩快报披露日(最新)",
+    "description": "该报告期快报最新披露日。更正时可能晚于首次披露日，比较版本时取最新更新日。",
     "source": "https://www.baostock.com/mainContent?file=seasonExpress.md"
   },
   "performanceExpressTotalAsset": {
     "label": "业绩快报总资产",
-    "unit": "",
+    "unit": "元",
     "description": "业绩快报总资产",
     "source": "https://www.baostock.com/mainContent?file=seasonExpress.md"
   },
   "performanceExpressNetAsset": {
     "label": "业绩快报净资产",
-    "unit": "",
+    "unit": "元",
     "description": "业绩快报净资产",
     "source": "https://www.baostock.com/mainContent?file=seasonExpress.md"
   },
@@ -313,7 +313,7 @@
   },
   "performanceExpressROEWa": {
     "label": "业绩快报净资产收益率ROE-加权",
-    "unit": "",
+    "unit": "% 原值",
     "description": "业绩快报净资产收益率ROE-加权",
     "source": "https://www.baostock.com/mainContent?file=seasonExpress.md"
   },
@@ -350,7 +350,7 @@
   "profitForcastType": {
     "label": "业绩预告类型",
     "unit": "",
-    "description": "业绩预告类型",
+    "description": "业绩预告公告原文，如预增、减亏、扭亏等，取值范围开放。",
     "source": "https://www.baostock.com/mainContent?file=seasonForecast.md"
   },
   "profitForcastAbstract": {
@@ -362,13 +362,13 @@
   "profitForcastChgPctUp": {
     "label": "预告归属于母公司的净利润增长上限",
     "unit": "百分数原值",
-    "description": "预告归属于母公司的净利润增长上限(%)",
+    "description": "预告归属于母公司的净利润增长上限(%)。公告未给出区间时，上下限可能相等，也可能其中一项为零。",
     "source": "https://www.baostock.com/mainContent?file=seasonForecast.md"
   },
   "profitForcastChgPctDwn": {
     "label": "预告归属于母公司的净利润增长下限",
     "unit": "百分数原值",
-    "description": "预告归属于母公司的净利润增长下限(%)",
+    "description": "预告归属于母公司的净利润增长下限(%)。公告未给出区间时，上下限可能相等，也可能其中一项为零。",
     "source": "https://www.baostock.com/mainContent?file=seasonForecast.md"
   },
   "YOYEquity": {
@@ -499,56 +499,56 @@
   },
   "m0Month": {
     "label": "货币供应量M0（月）",
-    "unit": "",
-    "description": "货币供应量M0（月）",
+    "unit": "亿元",
+    "description": "M0 月末余额，按统计年月记录。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m0YOY": {
     "label": "货币供应量M0（同比）",
-    "unit": "",
-    "description": "货币供应量M0（同比）",
+    "unit": "% 原值",
+    "description": "M0 月末余额同比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m0ChainRelative": {
     "label": "货币供应量M0（环比）",
-    "unit": "",
-    "description": "货币供应量M0（环比）",
+    "unit": "% 原值",
+    "description": "M0 月末余额环比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m1Month": {
     "label": "货币供应量M1（月）",
-    "unit": "",
-    "description": "货币供应量M1（月）",
+    "unit": "亿元",
+    "description": "M1 月末余额，按统计年月记录。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m1YOY": {
     "label": "货币供应量M1（同比）",
-    "unit": "",
-    "description": "货币供应量M1（同比）",
+    "unit": "% 原值",
+    "description": "M1 月末余额同比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m1ChainRelative": {
     "label": "货币供应量M1（环比）",
-    "unit": "",
-    "description": "货币供应量M1（环比）",
+    "unit": "% 原值",
+    "description": "M1 月末余额环比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m2Month": {
     "label": "货币供应量M2（月）",
-    "unit": "",
-    "description": "货币供应量M2（月）",
+    "unit": "亿元",
+    "description": "M2 月末余额，按统计年月记录。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m2YOY": {
     "label": "货币供应量M2（同比）",
-    "unit": "",
-    "description": "货币供应量M2（同比）",
+    "unit": "% 原值",
+    "description": "M2 月末余额同比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m2ChainRelative": {
     "label": "货币供应量M2（环比）",
-    "unit": "",
-    "description": "货币供应量M2（环比）",
+    "unit": "% 原值",
+    "description": "M2 月末余额环比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyData.md"
   },
   "m0Year": {
@@ -559,8 +559,8 @@
   },
   "m0YearYOY": {
     "label": "年货币供应量M0（同比）",
-    "unit": "",
-    "description": "年货币供应量M0（同比）",
+    "unit": "% 原值",
+    "description": "M0 年末余额同比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyDataYear.md"
   },
   "m1Year": {
@@ -571,8 +571,8 @@
   },
   "m1YearYOY": {
     "label": "年货币供应量M1（同比）",
-    "unit": "",
-    "description": "年货币供应量M1（同比）",
+    "unit": "% 原值",
+    "description": "M1 年末余额同比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyDataYear.md"
   },
   "m2Year": {
@@ -583,8 +583,8 @@
   },
   "m2YearYOY": {
     "label": "年货币供应量M2（同比）",
-    "unit": "",
-    "description": "年货币供应量M2（同比）",
+    "unit": "% 原值",
+    "description": "M2 年末余额同比增长率，保留来源百分数。",
     "source": "https://www.baostock.com/mainContent?file=supplyDataYear.md"
   },
   "dividPreNoticeDate": {
@@ -668,19 +668,19 @@
   "foreAdjustFactor": {
     "label": "前复权因子",
     "unit": "",
-    "description": "向前复权因子；除权除息日前一个交易日的收盘价/除权除息日最近的一个交易日的前收盘价",
+    "description": "向前复权因子；除权除息日前一个交易日的收盘价/除权除息日最近的一个交易日的前收盘价。按除权除息事件记录，无事件的交易日通常没有记录。",
     "source": "https://www.baostock.com/mainContent?file=factorInfo.md"
   },
   "backAdjustFactor": {
     "label": "后复权因子",
     "unit": "",
-    "description": "向后复权因子；除权除息日最近的一个交易日的前收盘价/除权除息日前一个交易日的收盘价",
+    "description": "向后复权因子；除权除息日最近的一个交易日的前收盘价/除权除息日前一个交易日的收盘价。按除权除息事件记录，无事件的交易日通常没有记录。",
     "source": "https://www.baostock.com/mainContent?file=factorInfo.md"
   },
   "adjustFactor": {
     "label": "本次复权因子",
     "unit": "",
-    "description": "本次复权因子",
+    "description": "本次复权因子。按除权除息事件记录，无事件的交易日通常没有记录。",
     "source": "https://www.baostock.com/mainContent?file=factorInfo.md"
   },
   "date": {
@@ -734,19 +734,19 @@
   "adjustflag": {
     "label": "复权标记",
     "unit": "",
-    "description": "复权状态（1：后复权，2：前复权，3：不复权）",
+    "description": "1 后复权，2 前复权，3 不复权。指数实测可返回 3，也可能为空，不表示指数支持复权。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "turn": {
     "label": "换手率",
     "unit": "% 原值",
-    "description": "换手率；[指定交易日的成交量(股)/指定交易日的股票的流通股总数(股)]*100%",
+    "description": "股票换手率为成交股数占流通股数的百分比。停牌或 ETF 上市首日可能为空。指数换手率保留来源原值，不套用个股公式。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "tradestatus": {
     "label": "交易状态",
     "unit": "",
-    "description": "交易状态（1：正常交易，0：停牌）",
+    "description": "日线交易状态，1 正常交易，0 停牌。指数不提供该状态，缺失不能推断为正常交易。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "pctChg": {
@@ -758,25 +758,25 @@
   "peTTM": {
     "label": "滚动市盈率",
     "unit": "",
-    "description": "滚动市盈率；(指定交易日的股票收盘价/指定交易日的每股盈余TTM)=(指定交易日的股票收盘价*截至当日公司总股本)/归属母公司股东净利润TTM",
+    "description": "滚动市盈率；(指定交易日的股票收盘价/指定交易日的每股盈余TTM)=(指定交易日的股票收盘价*截至当日公司总股本)/归属母公司股东净利润TTM。仅股票日线提供，ETF 和指数不适用。停牌、未披露或数据不适用时可能为空，空值不能按零计算。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "pbMRQ": {
     "label": "市净率",
     "unit": "",
-    "description": "市净率；(指定交易日的股票收盘价/指定交易日的每股净资产)=总市值/(最近披露的归属母公司股东的权益-其他权益工具)",
+    "description": "市净率；(指定交易日的股票收盘价/指定交易日的每股净资产)=总市值/(最近披露的归属母公司股东的权益-其他权益工具)。仅股票日线提供，ETF 和指数不适用。停牌、未披露或数据不适用时可能为空，空值不能按零计算。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "psTTM": {
     "label": "滚动市销率",
     "unit": "",
-    "description": "滚动市销率；(指定交易日的股票收盘价/指定交易日的每股销售额)=(指定交易日的股票收盘价*截至当日公司总股本)/营业总收入TTM",
+    "description": "滚动市销率；(指定交易日的股票收盘价/指定交易日的每股销售额)=(指定交易日的股票收盘价*截至当日公司总股本)/营业总收入TTM。仅股票日线提供，ETF 和指数不适用。停牌、未披露或数据不适用时可能为空，空值不能按零计算。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "pcfNcfTTM": {
     "label": "滚动市现率",
     "unit": "",
-    "description": "滚动市现率；(指定交易日的股票收盘价/指定交易日的每股现金流TTM)=(指定交易日的股票收盘价*截至当日公司总股本)/现金以及现金等价物净增加额TTM",
+    "description": "滚动市现率；(指定交易日的股票收盘价/指定交易日的每股现金流TTM)=(指定交易日的股票收盘价*截至当日公司总股本)/现金以及现金等价物净增加额TTM。仅股票日线提供，ETF 和指数不适用。停牌、未披露或数据不适用时可能为空，空值不能按零计算。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "isST": {
@@ -824,19 +824,19 @@
   "updateDate": {
     "label": "更新日期",
     "unit": "",
-    "description": "更新日期",
+    "description": "行业或指数成分股快照的更新日，可能早于请求日期。按快照所属日期使用。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "industry": {
     "label": "所属行业",
     "unit": "",
-    "description": "所属行业",
+    "description": "所属行业，含义取决于 industryClassification。未分类或已退市时可能为空。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "industryClassification": {
     "label": "所属行业类别",
     "unit": "",
-    "description": "所属行业类别",
+    "description": "行业分类标准。申万一级行业与证监会行业分类的名称和代码口径不同，比较前需统一标准。",
     "source": "https://www.baostock.com/mainContent?file=pythonAPI.md"
   },
   "code_name": {

@@ -37,15 +37,17 @@ ENDPOINTS = [
     Endpoint("query_dupont_data", "dupont", "杜邦分析", "seasonDupont.md"),
     Endpoint("query_performance_express_report", "express", "业绩快报", "seasonExpress.md"),
     Endpoint("query_forecast_report", "forecast", "业绩预告", "seasonForecast.md"),
-    Endpoint("query_deposit_rate_data", "deposit_rate", "存款利率", "depositRate.md"),
-    Endpoint("query_loan_rate_data", "loan_rate", "贷款利率", "loanRate.md"),
+    Endpoint("query_deposit_rate_data", "deposit_rate", "存款利率", "depositRate.md", "仅更新至 2015 年，支持手动补采历史数据"),
+    Endpoint("query_loan_rate_data", "loan_rate", "贷款利率", "loanRate.md", "仅更新至 2015 年，支持手动补采历史数据"),
     Endpoint("query_required_reserve_ratio_data", "reserve_ratio", "存款准备金率", "reserveRatio.md"),
     Endpoint("query_money_supply_data_month", "money_month", "月度货币供应量", "supplyData.md", "缺少发布日期，默认仅供浏览"),
     Endpoint("query_money_supply_data_year", "money_year", "年度货币供应量", "supplyDataYear.md", "缺少发布日期，默认仅供浏览"),
 ]
 BY_METHOD = {e.method: e for e in ENDPOINTS}
 DAILY_FIELDS = "date,code,open,high,low,close,preclose,volume,amount,adjustflag,turn,tradestatus,pctChg,peTTM,pbMRQ,psTTM,pcfNcfTTM,isST"
-INDEX_FIELDS = "date,code,open,high,low,close,preclose,volume,amount,adjustflag,pctChg"
+# 实测 ETF 日更和历史日线均返回 18 列，估值及 isST 仅保留来源原值。
+ETF_FIELDS = DAILY_FIELDS
+INDEX_FIELDS = "date,code,open,high,low,close,preclose,volume,amount,adjustflag,turn,pctChg"
 PERIOD_FIELDS = "date,code,open,high,low,close,volume,amount,adjustflag,turn,pctChg"
 MINUTE_FIELDS = "date,time,code,open,high,low,close,volume,amount,adjustflag"
 REFERENCE_DATASETS = {"reference:bars:d:1", "reference:bars:d:2"}
@@ -66,20 +68,66 @@ def catalogue():
     return result
 
 
-def validate_operation(operation):
+def bar_fields(asset, frequency):
+    if frequency == "d":
+        return {"2": INDEX_FIELDS, "5": ETF_FIELDS}.get(asset, DAILY_FIELDS)
+    if frequency in {"w", "m"}:
+        return PERIOD_FIELDS
+    if asset == "2":
+        raise ValueError("BaoStock 不提供指数分钟线")
+    return MINUTE_FIELDS
+
+
+def validate_operations(operations, codes=(), frequency="d"):
+    assets = {}
+    check_minutes = not operations and frequency not in {"d", "w", "m"}
+    if check_minutes or any(op.get("method") == "query_history_k_data_plus" for op in operations):
+        from . import db, coverage
+        assets = {r["code"]: r["type"] for r in db.rows(coverage.BASIC + "SELECT code,payload->>'type' AS type FROM basic")}
+    if check_minutes:
+        for code in codes:
+            bar_fields(asset_type(code, assets), frequency)
+    return [validate_operation(op, assets) for op in operations]
+
+
+def asset_type(code, assets):
+    return assets.get(code, "2" if code.startswith(("sh.000", "sz.399")) else "1")
+
+
+def validate_operation(operation, assets=None):
     method, arguments = operation.get("method"), operation.get("arguments", {})
     if not isinstance(method, str) or method not in BY_METHOD:
         raise ValueError("不支持的数据方法")
     try:
-        inspect.signature(getattr(bs, method)).bind(**arguments)
+        signature = inspect.signature(getattr(bs, method))
+        signature.bind(**arguments)
     except TypeError as exc:
         raise ValueError(f"{method} 参数不符合官方接口签名：{exc}") from exc
-    if method in {"query_money_supply_data_month", "query_money_supply_data_year"}:
-        pattern = r"\d{4}-(0[1-9]|1[0-2])" if method.endswith("month") else r"\d{4}"
-        for field in ("start_date", "end_date"):
-            value = arguments.get(field)
-            if value and not re.fullmatch(pattern, str(value)):
-                raise ValueError("货币供应量日期格式：月度 YYYY-MM，年度 YYYY")
+    if "code" in arguments:
+        code = arguments["code"]
+        optional = signature.parameters["code"].default == ""
+        if not (optional and code == "") and not (isinstance(code, str) and re.fullmatch(r"(sh|sz)\.[0-9]{6}", code)):
+            raise ValueError("证券代码格式示例：sh.600000")
+    if arguments.get("quarter") not in (None, "") and str(arguments["quarter"]) not in ("1", "2", "3", "4"):
+        raise ValueError("季度必须为 1 至 4")
+    if arguments.get("year") not in (None, "") and not re.fullmatch(r"[1-9][0-9]{3}", str(arguments["year"])):
+        raise ValueError("年份必须为四位数")
+    if "yearType" in arguments:
+        choices = ("report", "operate") if method == "query_dividend_data" else ("0", "1")
+        if arguments["yearType"] not in choices:
+            raise ValueError("yearType 仅支持 " + "、".join(choices))
+    fmt = {"query_money_supply_data_month": "%Y-%m", "query_money_supply_data_year": "%Y"}.get(method, "%Y-%m-%d")
+    for key in ("start_date", "end_date", "day", "date"):
+        value = arguments.get(key)
+        if value in (None, ""):
+            continue
+        try:
+            if not isinstance(value, str) or datetime.strptime(value, fmt).strftime(fmt) != value:
+                raise ValueError
+        except ValueError:
+            raise ValueError(f"{key} 日期无效，应为 " + {"%Y": "YYYY", "%Y-%m": "YYYY-MM"}.get(fmt, "YYYY-MM-DD")) from None
+    if arguments.get("start_date") and arguments.get("end_date") and arguments["start_date"] > arguments["end_date"]:
+        raise ValueError("开始日期不得晚于结束日期")
     if method == "query_all_stock" and not arguments.get("day"):
         raise ValueError("历史证券池需明确指定 day，以保存查询日期")
     if method == "query_history_k_data_plus":
@@ -88,11 +136,25 @@ def validate_operation(operation):
             raise ValueError("复权标记必须为字符串 1、2 或 3")
         if flag != "3" and str(arguments.get("frequency", "d")) != "d":
             raise ValueError("官方复权对照样本仅接受日线，独立保存，不供回测撮合使用")
-        fields = arguments.get("fields", "")
-        if flag != "3" and (not isinstance(fields, str) or not {"date", "code", "open", "high", "low", "close", "adjustflag"}.issubset(fields.split(","))):
-            raise ValueError("官方复权对照样本需包含日期、代码、OHLC 与复权标记")
-        if str(arguments.get("frequency", "d")) not in {"d", "w", "m", "5", "15", "30", "60"}:
+        frequency = arguments.get("frequency", "d")
+        if not isinstance(frequency, str) or frequency not in {"d", "w", "m", "5", "15", "30", "60"}:
             raise ValueError("不支持的频率")
+        code = arguments["code"]
+        asset = asset_type(code, assets or {})
+        if asset == "2" and flag != "3":
+            raise ValueError("指数不支持复权对照")
+        columns = bar_fields(asset, frequency)
+        fields = arguments["fields"]
+        requested = [key.strip() for key in fields.split(",")] if isinstance(fields, str) else []
+        required = {"date", "code", "open", "high", "low", "close", "adjustflag"}
+        if frequency not in {"d", "w", "m"}:
+            required.add("time")
+        if missing := required.difference(requested):
+            raise ValueError("行情入库缺少字段：" + ",".join(sorted(missing)))
+        if len(set(requested)) != len(requested) or not set(requested).issubset(columns.split(",")):
+            raise ValueError(f"字段重复或不适用于当前证券及周期，可用字段：{columns}")
+        # 同一行情键只读取最新版本，普通采集必须请求完整列，避免部分列遮蔽已有值。
+        arguments = {**arguments, "fields": columns if flag == "3" else ",".join(requested)}
     return {"method": method, "arguments": arguments}
 
 
@@ -105,6 +167,8 @@ def record_identity(endpoint, arguments, row):
             dataset = "reference:" + dataset + ":" + arguments["adjustflag"]
     if dataset.startswith("bars:") or dataset in REFERENCE_DATASETS:
         timestamp = row.get("time")
+        if dataset in {"bars:5", "bars:15", "bars:30", "bars:60"} and not timestamp:
+            raise ValueError("分钟行情缺少 time")
         if timestamp:
             if not re.fullmatch(r"\d{17}", timestamp):
                 raise ValueError("分钟时间必须为 YYYYMMDDHHMMSSmmm")

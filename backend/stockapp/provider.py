@@ -13,7 +13,7 @@ from baostock.util import socketutil
 from baostock.common import context
 
 from . import db, jobs, universe, coverage, universe_store
-from .catalog import BY_METHOD, DAILY_FIELDS, INDEX_FIELDS, PERIOD_FIELDS, MINUTE_FIELDS, REFERENCE_DATASETS, record_identity, validate_operation
+from .catalog import BY_METHOD, DAILY_FIELDS, ETF_FIELDS, REFERENCE_DATASETS, asset_type, bar_fields, record_identity, validate_operations
 from .config import settings
 from .market import ready_at
 from .code_changes import marker_reference
@@ -117,6 +117,8 @@ class Session:
             if result.error_code != "0":
                 raise SourceError(f"末页失败 {result.error_code}: {result.error_msg}")
             protocol_complete = True
+            if data and endpoint.dataset in {"bars", "bars:d"}:
+                validate_bar_response(endpoint, arguments, fields, data)
             if endpoint.method in ("query_daily_history_k_ETF", "query_daily_history_k_AStock"):
                 if arguments.get("date") and any(r.get("date") != arguments["date"] for r in data):
                     raise SourceError("批量日线返回日期不符，未发布")
@@ -145,9 +147,6 @@ class Session:
                         conflict = {"dataset": dataset, "invalid_records": [row],
                                     "note": "保留首次校验失败的完整来源行；该批次没有发布"}
                         raise
-                    expected_flag = arguments.get("adjustflag", "3")
-                    if row.get("adjustflag") != expected_flag:
-                        raise SourceError("返回行情复权标记与请求不一致，未发布该批次")
                     frequency = "d" if dataset in REFERENCE_DATASETS else dataset.split(":", 1)[1]
                     if ready_at(row["date"], frequency) > received_at:
                         not_ready += 1
@@ -268,6 +267,23 @@ class Session:
             raise SourceError(f"行情异常 {row.get('code')} {row.get('date')}: {exc}") from exc
 
 
+def validate_bar_response(endpoint, arguments, fields, data):
+    expected = arguments.get("fields", ETF_FIELDS if endpoint.method == "query_daily_history_k_ETF" else DAILY_FIELDS)
+    missing = set(expected.split(",")).difference(fields)
+    if missing or len(fields) != len(set(fields)):
+        raise SourceError(f"行情响应字段重复或缺失 {sorted(missing)}，未发布该批次")
+    if endpoint.dataset == "bars" and any(row["code"] != arguments["code"] for row in data):
+        raise SourceError("行情代码与请求不一致，未发布该批次")
+    flag = arguments.get("adjustflag", "3")
+    flags = {row["adjustflag"] for row in data}
+    # 指数实测返回 3，官网也允许空字符串。只对已确认的指数保留空标记。
+    if endpoint.dataset == "bars" and flag == "3" and "" in flags:
+        if db.one(coverage.BASIC + "SELECT code FROM basic WHERE code=%s AND payload->>'type'='2'", (arguments["code"],)):
+            flags.remove("")
+    if flags - {flag}:
+        raise SourceError("返回行情复权标记与请求不一致，未发布该批次")
+
+
 def bundle(config):
     start, end = config["start"], config["end"]
     codes = config["codes"]
@@ -278,12 +294,10 @@ def bundle(config):
         {"method": "query_trade_dates", "arguments": {"start_date": start, "end_date": end}},
     ]
     for code in codes:
-        asset_type = asset_types.get(code, "2" if code.startswith(("sh.000", "sz.399")) else "1")
-        if asset_type == "2" and frequency in {"5", "15", "30", "60"}:
-            raise ValueError(f"{code} 是指数，BaoStock 不提供指数分钟线")
-        fields = (INDEX_FIELDS if asset_type in {"2", "5"} else DAILY_FIELDS) if frequency == "d" else PERIOD_FIELDS if frequency in {"w", "m"} else MINUTE_FIELDS
+        asset = asset_type(code, asset_types)
+        fields = bar_fields(asset, frequency)
         operations.append({"method": "query_history_k_data_plus", "arguments": {"code": code, "fields": fields, "start_date": start, "end_date": end, "frequency": frequency, "adjustflag": "3"}})
-        if asset_type == "1" and code.startswith(("sh.6", "sz.0", "sz.3")):
+        if asset == "1" and code.startswith(("sh.6", "sz.0", "sz.3")):
             operations.append({"method": "query_adjust_factor", "arguments": {"code": code, "start_date": start, "end_date": end}})
             for year in range(int(start[:4]), int(end[:4]) + 1):
                 operations.append({"method": "query_dividend_data", "arguments": {"code": code, "year": str(year), "yearType": "operate"}})
@@ -300,7 +314,7 @@ def collect(job):
         jobs.log(job["id"], "已没有可补采的缺口，未请求数据源。")
         return
     operations = job["config"]["operations"] if history else job["config"].get("operations") or bundle(job["config"])
-    operations = [validate_operation(o) for o in operations]
+    operations = validate_operations(operations)
     digest = hashlib.sha256(db.dumps(operations).encode()).hexdigest()
     checkpoint = job["checkpoint"]
     if checkpoint.get("operations_digest", digest) != digest:

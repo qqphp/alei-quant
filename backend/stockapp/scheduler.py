@@ -144,8 +144,8 @@ def tick():
     enqueue_many(catchup_jobs)
     if clock >= "20:30":
         schedule_quality(today, ready)
-    enqueue("macro:" + today.strftime("%Y-%m"), [operation(method, start_date=f"{today.year-2}-01-01", end_date=day) for method in (
-        "query_deposit_rate_data", "query_loan_rate_data", "query_required_reserve_ratio_data")] + [
+    enqueue("macro:" + today.strftime("%Y-%m"), [
+        operation("query_required_reserve_ratio_data", start_date=f"{today.year-2}-01-01", end_date=day),
         operation("query_money_supply_data_month", start_date=f"{today.year-2}-01", end_date=today.strftime("%Y-%m")),
         operation("query_money_supply_data_year", start_date=str(today.year-2), end_date=str(today.year))])
 
