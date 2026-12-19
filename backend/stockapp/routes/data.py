@@ -1,9 +1,28 @@
-from fastapi import APIRouter, Query
+from typing import Literal
 
-from ..services import data as data_svc
+from fastapi import APIRouter, BackgroundTasks, Query
+from pydantic import BaseModel
+
+from ..services import data as data_svc, snapshots
 from .models import CollectRequest
 
 router = APIRouter(tags=["data"])
+
+
+class SnapshotRequest(BaseModel):
+    action: Literal["market", "full", "restore"]
+    name: str = ""
+    confirm: str = ""
+
+
+@router.get("/snapshots")
+def snapshot_list():
+    return snapshots.listing()
+
+
+@router.post("/snapshots", status_code=202)
+def snapshot_start(request: SnapshotRequest, background: BackgroundTasks):
+    return snapshots.start(background, request.action, request.name, request.confirm)
 
 
 @router.get("/catalog")

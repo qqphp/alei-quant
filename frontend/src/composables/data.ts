@@ -3,7 +3,7 @@ import { api, latestRequest } from '../api'
 import { today } from './fields'
 import type { Session } from './session'
 export function createDataDesk({ notice, catalogue, health }: Session) {
-  const section = ref<'collect' | 'quality' | 'sync' | 'universe' | 'jobs' | 'catalog' | 'browse'>('collect')
+  const section = ref<'collect' | 'quality' | 'sync' | 'universe' | 'jobs' | 'catalog' | 'browse' | 'snapshots'>('collect')
   const qualityDay = ref(''),
     qualityRefresh = ref(0)
   const jobs = ref<any[]>([]),

@@ -2,6 +2,7 @@
 import { useWorkspace } from '../composables/workspace'
 import { computed, ref } from 'vue'
 import { frequencyNames } from '../composables/fields'
+import { localAccess } from '../api'
 import { ArrowUpRight, FolderPlus, Plus, ChartCandlestick } from '@lucide/vue'
 const desk = useWorkspace()
 const { action, busy, tab } = desk.session
@@ -31,12 +32,13 @@ function configure(digest: string) {
       >
         {{ choice }}
       </button>
-      <button class="button primary" @click="installOpen = !installOpen">
+      <button v-if="localAccess" class="button primary" @click="installOpen = !installOpen">
         <Plus :size="15" />
         安装模型
       </button>
     </div>
-    <section v-if="installOpen || !strategies.length" class="panel install-panel">
+    <p v-if="!localAccess && !strategies.length" class="form-note">请先在运行服务的电脑上通过 127.0.0.1 安装模型。</p>
+    <section v-if="localAccess && (installOpen || !strategies.length)" class="panel install-panel">
       <div>
         <h2>安装本地 Python 模型</h2>
         <p>仅支持阿雷红变、阿雷绿变。输入包含 manifest.json 和 Python 入口的完整目录路径。</p>

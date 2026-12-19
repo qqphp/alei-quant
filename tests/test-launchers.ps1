@@ -73,6 +73,9 @@ try {
         if ($stockApiArguments[-2] -ne '--port' -or [int]$stockApiArguments[-1] -ne $stockTestPort) { throw '启动参数端口错误' }
         if ($stockStartOutput -notmatch "127\.0\.0\.1:$stockTestPort") { throw '启动输出地址错误' }
         $stockRestartOutput = & (Join-Path $stockCaseRoot 'scripts/restart-api.ps1')
+        foreach ($launch in $stockRegressionLaunches[1,2]) {
+            if (($launch.arguments -join ' ') -notmatch '--host 0\.0\.0\.0 --no-proxy-headers ') { throw '局域网监听或来源校验参数错误' }
+        }
         if ([int]$stockRegressionLaunches[2].arguments[-1] -ne $stockTestPort -or $stockRegressionHealthChecks -ne 2) { throw '重启端口或就绪检查错误' }
         if ($stockRestartOutput -notmatch "127\.0\.0\.1:$stockTestPort") { throw '重启输出地址错误' }
         $stockRecord = Get-Content -LiteralPath (Join-Path $stockCaseRoot 'runtime/processes.json') -Raw | ConvertFrom-Json

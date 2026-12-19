@@ -13,7 +13,7 @@ export function createResearchDesk(
 ) {
   const { activeStrategy, chosenStrategy, sameClose } = models
   const { tradeChartContext, frequency, adjustment, indicator, chooseStock } = market
-  const mode = ref<'report' | 'history' | 'study'>('report')
+  const mode = ref<'report' | 'history' | 'study' | 'help'>('report')
   const runs = ref<any[]>([]),
     report = shallowRef<any>(null),
     compared = ref<string[]>([]),

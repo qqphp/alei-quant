@@ -33,7 +33,7 @@ try {
     $stockWorker = Start-Process -FilePath $stockPython -ArgumentList '-m','stockapp.worker' -WorkingDirectory $stockRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stockRuntime 'worker.out.log') -RedirectStandardError (Join-Path $stockRuntime 'worker.err.log')
     $stockProcesses = @{api=$null;worker=$stockWorker.Id;root=$stockRoot;port=[int]$stockPort;started=(Get-Date).ToString('o')}
     $stockProcesses | ConvertTo-Json | Set-Content -LiteralPath $stockRegistry -Encoding UTF8
-    $stockApi = Start-Process -FilePath $stockPython -ArgumentList '-m','uvicorn','stockapp.api:app','--host','127.0.0.1','--port',$stockPort -WorkingDirectory $stockRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stockRuntime 'api.out.log') -RedirectStandardError (Join-Path $stockRuntime 'api.err.log')
+    $stockApi = Start-Process -FilePath $stockPython -ArgumentList '-m','uvicorn','stockapp.api:app','--host','0.0.0.0','--no-proxy-headers','--port',$stockPort -WorkingDirectory $stockRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stockRuntime 'api.out.log') -RedirectStandardError (Join-Path $stockRuntime 'api.err.log')
     $stockProcesses.api = $stockApi.Id
     $stockProcesses | ConvertTo-Json | Set-Content -LiteralPath $stockRegistry -Encoding UTF8
     $stockDeadline = (Get-Date).AddSeconds(20)

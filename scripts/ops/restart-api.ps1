@@ -21,7 +21,7 @@ foreach ($stockChild in $stockApiChildren) {
     if ($stockChild.CommandLine -match 'stockapp\.api:app') { Stop-Process -Id $stockChild.ProcessId -ErrorAction SilentlyContinue }
 }
 Stop-Process -Id $stockProcesses.api -ErrorAction SilentlyContinue
-$stockNewApi = Start-Process -FilePath $stockPython -ArgumentList '-m','uvicorn','stockapp.api:app','--host','127.0.0.1','--port',$stockPort -WorkingDirectory $stockRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stockRoot 'runtime\api.out.log') -RedirectStandardError (Join-Path $stockRoot 'runtime\api.err.log')
+$stockNewApi = Start-Process -FilePath $stockPython -ArgumentList '-m','uvicorn','stockapp.api:app','--host','0.0.0.0','--no-proxy-headers','--port',$stockPort -WorkingDirectory $stockRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $stockRoot 'runtime\api.out.log') -RedirectStandardError (Join-Path $stockRoot 'runtime\api.err.log')
 $stockProcesses.api = $stockNewApi.Id
 $stockProcesses | Add-Member -NotePropertyName port -NotePropertyValue ([int]$stockPort) -Force
 $stockProcesses | ConvertTo-Json | Set-Content -LiteralPath $stockRegistry -Encoding UTF8

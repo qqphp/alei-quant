@@ -3,13 +3,15 @@
 为兼容现有单测对 stockapp.api 的属性补丁/直接调用，保留少量 re-export。
 """
 from datetime import date, datetime
+from ipaddress import IPv4Interface, IPv4Network, ip_address
+import socket
 from zoneinfo import ZoneInfo
 
+import psutil
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import db, universe
 from .config import ROOT, settings
@@ -38,14 +40,43 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Content-Type", "X-Stock-Local"],
 )
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "::1", "testserver"])
+
+
+def local_networks(port):
+    hosts = {}
+    private = [IPv4Network(prefix) for prefix in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+    stats = psutil.net_if_stats()
+    for name, addresses in psutil.net_if_addrs().items():
+        if name not in stats or not stats[name].isup:
+            continue
+        for addr in addresses:
+            if addr.family != socket.AF_INET or not addr.netmask:
+                continue
+            interface = IPv4Interface((addr.address, addr.netmask))
+            if any(interface.network.subnet_of(block) for block in private):
+                host = addr.address if port == 80 else f"{addr.address}:{port}"
+                hosts[host] = interface.network
+    return hosts
+
+
+lan_hosts = local_networks(settings().api_port)
 
 
 @app.middleware("http")
 async def local_requests(request: Request, call_next):
+    host = request.headers.get("host", "").lower()
+    network = lan_hosts.get(host)
+    if network is None and host.split(":")[0] not in {"localhost", "127.0.0.1", "testserver"}:
+        return JSONResponse({"detail": "无效的服务地址"}, status_code=400)
+    client = ip_address(request.client.host) if request.client else None
+    if not client or (client not in network if network else not client.is_loopback):
+        return JSONResponse({"detail": "仅允许本机或同一局域网访问"}, status_code=403)
+    if network and request.scope["path"].rstrip("/") in {"/api/snapshots", "/api/strategies/install"}:
+        return JSONResponse({"detail": "数据库快照和模型安装仅允许本机操作"}, status_code=403)
     if request.method in {"POST", "PATCH", "DELETE", "PUT"}:
-        if request.headers.get("origin") not in origins | {None} or request.headers.get("x-stock-local") != "1":
-            return JSONResponse({"detail": "仅接受本机平台提交的管理请求"}, status_code=403)
+        allowed = {f"http://{host}"} if network else origins
+        if request.headers.get("origin") not in allowed | {None} or request.headers.get("x-stock-local") != "1":
+            return JSONResponse({"detail": "请从当前平台页面提交请求"}, status_code=403)
     return await call_next(request)
 
 

@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime
 import json
+from ipaddress import IPv4Network
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,16 +23,16 @@ from stockapp import api, db, engine, experiments, plugins, provider
 from stockapp.config import ROOT, Settings
 
 
-async def request(path, method="GET", body=None, query="", origin=None):
+async def request(path, method="GET", body=None, query="", origin=None, host="127.0.0.1:8010", client="127.0.0.1"):
     content = json.dumps(body).encode() if body is not None else b""
-    headers = [(b"host", b"127.0.0.1:8010"), (b"x-stock-local", b"1"), (b"content-type", b"application/json")]
+    headers = [(b"host", host.encode()), (b"x-stock-local", b"1"), (b"content-type", b"application/json")]
     if origin:
         headers.append((b"origin", origin.encode()))
     if method == "OPTIONS":
         headers.append((b"access-control-request-method", b"POST"))
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method,
              "scheme": "http", "path": path, "raw_path": path.encode(), "root_path": "",
-             "query_string": query.encode(), "headers": headers, "client": ("127.0.0.1", 1234), "server": ("127.0.0.1", 8010)}
+             "query_string": query.encode(), "headers": headers, "client": (client, 1234), "server": ("127.0.0.1", 8010)}
     sent = False
     messages = []
 
@@ -244,6 +245,22 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(asyncio.run(request("/api/bars/sh.600000", query="end=2026-10-09"))[0], 200)
             self.assertEqual(chart.call_args.args[3], "2026-10-09")
             self.assertEqual(clock.now.call_count, 2)
+
+    def test_lan_access_requires_local_subnet_and_matching_origin(self):
+        host = "192.168.8.5:8010"
+        remote = dict(host=host, client="192.168.8.20")
+        with patch.object(api, "lan_hosts", {host: IPv4Network("192.168.8.0/24")}), patch.object(db, "execute") as writes:
+            self.assertEqual(asyncio.run(request("/openapi.json", **remote))[0], 200)
+            self.assertEqual(asyncio.run(request("/api/sync", "POST", {}, origin="http://" + host, **remote))[0], 200)
+            self.assertEqual(asyncio.run(request("/api/sync", "POST", {}, origin="http://example.org", **remote))[0], 403)
+            self.assertEqual(writes.call_count, 1)
+            for path in ("/api/snapshots", "/api/strategies/install"):
+                self.assertEqual(asyncio.run(request(path, "POST", {}, **remote))[0], 403)
+            self.assertEqual(asyncio.run(request("/api/snapshots", **remote))[0], 403)
+            for client in ("192.168.7.2", "203.0.113.5"):
+                self.assertEqual(asyncio.run(request("/", host=host, client=client))[0], 403)
+            self.assertEqual(asyncio.run(request("/api/snapshots", client=remote["client"]))[0], 403)
+            self.assertEqual(asyncio.run(request("/", host="other.example:8010"))[0], 400)
 
     def test_configured_port_allowed_for_cors_and_management(self):
         with patch.object(db, "execute") as writes:

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useWorkspace } from '../composables/workspace'
 
-import { number } from '../api'
+import { localAccess, number } from '../api'
 import { Activity, Database, Layers3 } from '@lucide/vue'
 import CollectionPanel from './CollectionPanel.vue'
 import SyncPanel from './SyncPanel.vue'
@@ -10,6 +10,7 @@ import QualityPanel from './QualityPanel.vue'
 import TaskPanel from './TaskPanel.vue'
 import CatalogPanel from './CatalogPanel.vue'
 import DatasetPanel from './DatasetPanel.vue'
+import SnapshotPanel from './SnapshotPanel.vue'
 const desk = useWorkspace()
 const { action, health, catalogue } = desk.session
 const { section, activeJobs } = desk.data
@@ -21,6 +22,7 @@ const choices = [
   { id: 'jobs', name: '任务队列' },
   { id: 'browse', name: '数据浏览' },
   { id: 'catalog', name: '接口目录' },
+  { id: 'snapshots', name: '数据库快照' },
 ] as const
 
 function selectSection(id: typeof section.value) {
@@ -67,6 +69,10 @@ function selectSection(id: typeof section.value) {
     <QualityPanel v-else-if="section === 'quality'" />
     <TaskPanel v-else-if="section === 'jobs'" />
     <CatalogPanel v-else-if="section === 'catalog'" />
+    <template v-else-if="section === 'snapshots'">
+      <SnapshotPanel v-if="localAccess" />
+      <p v-else class="panel empty">数据库快照仅限本机管理。请在运行服务的电脑上通过 127.0.0.1 打开。</p>
+    </template>
     <DatasetPanel v-else />
   </div>
 </template>

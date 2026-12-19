@@ -1,3 +1,5 @@
+export const localAccess = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+
 export async function api<T = any>(
   path: string,
   method = 'GET',
