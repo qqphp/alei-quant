@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .market import ready_at
+from .code_changes import CHANGE
 
 INDICES = ["sh.000001", "sh.000300", "sh.000905", "sz.399001"]
 ASSETS = {"1": "A 股", "5": "ETF", "2": "主要指数"}
@@ -79,7 +80,7 @@ def rebuild(conn, days=None):
         pools.execute(
             """SELECT p.*,ARRAY(SELECT code FROM daily_bar_index WHERE day=p.day) AS present
                FROM (SELECT DISTINCT ON(s.day) s.day,s.codes,s.batch_id
-                     FROM universe_snapshots s JOIN data_batches b ON b.id=s.batch_id
+                     FROM effective_universe_snapshots s JOIN data_batches b ON b.id=s.batch_id
                      WHERE b.status='published' AND (%s::date[] IS NULL OR s.day=ANY(%s::date[]))
                      ORDER BY s.day,s.batch_id DESC) p""", (days, days),
         )
@@ -146,7 +147,7 @@ def on_publish(conn, batch, dataset, arguments, additions):
 
 def read_days(conn, days, *, compact=False):
     """即使证券池缺失也能单独核验四个指数。"""
-    return conn.execute(
+    rows = conn.execute(
         """SELECT t.day,c.pool_version,c.stock_total,c.etf_total,
                   cardinality(c.stock_gaps) AS stock_missing,cardinality(c.etf_gaps) AS etf_missing,
                   CASE WHEN NOT %s OR cardinality(c.stock_gaps)<=20 THEN c.stock_gaps END AS stock_gaps,
@@ -157,6 +158,15 @@ def read_days(conn, days, *, compact=False):
            FROM unnest(%s::date[]) t(day) LEFT JOIN daily_coverage c ON c.day=t.day
            ORDER BY t.day DESC""", (compact, compact, INDICES, days),
     ).fetchall()
+    for row in rows:
+        if str(row["day"]) == CHANGE["effective_date"] and row["pool_version"]:
+            exception = conn.execute("""SELECT 1 FROM effective_universe_snapshots s
+                JOIN daily_bar_index i ON i.day=s.day AND i.code=%s
+                WHERE s.batch_id=%s AND %s=ANY(s.excluded)""",
+                (CHANGE["successor"], row["pool_version"], CHANGE["code"])).fetchone()
+            if exception:
+                row["exception"] = CHANGE
+    return rows
 
 
 def counts(row):

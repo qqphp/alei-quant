@@ -55,15 +55,24 @@ def execute(query, params=()):
 
 def migrate():
     from .coverage import migrate_etfs, rebuild
+    from . import code_changes
 
     with connect() as conn:
         conn.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        new_mapping = conn.execute("INSERT INTO schema_migrations(version) VALUES(12) ON CONFLICT DO NOTHING").rowcount
+        if new_mapping:
+            code_changes.migrate(conn)
         if conn.execute("INSERT INTO schema_migrations(version) VALUES(11) ON CONFLICT DO NOTHING").rowcount:
             migrate_etfs(conn)
         if conn.execute("INSERT INTO schema_migrations(version) VALUES(9) ON CONFLICT DO NOTHING").rowcount:
             rebuild(conn)
         if conn.execute("INSERT INTO schema_migrations(version) VALUES(10) ON CONFLICT DO NOTHING").rowcount:
             universe_store.migrate(conn)
+        if new_mapping:
+            days = conn.execute("SELECT DISTINCT day FROM universe_snapshots WHERE codes && %s::text[]",
+                                (list(code_changes.CODES),)).fetchall()
+            if days:
+                rebuild(conn, [row["day"] for row in days])
 
 
 def latest_version():

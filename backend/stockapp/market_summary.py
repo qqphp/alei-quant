@@ -34,7 +34,7 @@ def summarize(conn, version, day=None):
     if snapshot["pool_version"]:
         rows = conn.execute(BASIC + """
             SELECT basic.payload AS basic,r.payload AS quote
-            FROM universe_snapshots s CROSS JOIN LATERAL unnest(s.codes) m(code)
+            FROM effective_universe_snapshots s CROSS JOIN LATERAL unnest(s.codes) m(code)
             JOIN basic ON basic.code=m.code
             JOIN daily_bar_index d ON d.day=s.day AND d.code=m.code
             JOIN source_records r ON r.id=d.source_id AND r.batch_id=d.batch_id

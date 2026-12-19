@@ -26,6 +26,12 @@ class MarketFilter(BaseModel):
 
 def search(filters, page, size):
     conditions, args = [], []
+    if not filters.q and not filters.watch_only and not filters.status:
+        # 默认只列当前有效代码，旧代码仍可按代码、名称、自选或状态查询。
+        conditions.append("NOT EXISTS (SELECT 1 FROM security_codes sc WHERE sc.code=i.code "
+                          "AND (sc.valid_from>%s OR sc.valid_until<=%s))")
+        day = cutoff()
+        args.extend([day, day])
     if filters.q:
         query = filters.q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         conditions.append("((i.payload->>'code')||' '||(i.payload->>'code_name')) ILIKE %s")

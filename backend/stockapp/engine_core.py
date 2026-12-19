@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from . import code_changes
+
 
 def _eng():
     from stockapp import engine
@@ -54,6 +56,14 @@ def backtest(job):
         if importlib.metadata.version(dependency) != expected:
             raise ValueError(f"{dependency} 版本变化，请按历史依赖锁重建环境后复现")
     codes, start, end = cfg["codes"], cfg["start"], cfg["end"]
+    mapped = run.get("code_mapping_version")
+    linked = [c for c in codes if c in code_changes.CODES] if mapped else []
+    uses_pool = "universe" in run["strategy"]["manifest"].get("datasets", [])
+    if mapped and (mapped != code_changes.MAPPING_VERSION or
+                   run.get("code_changes") != ([code_changes.CHANGE] if linked or uses_pool else [])):
+        raise ValueError("证券代码映射与冻结引擎不一致")
+    if len(linked) > 1:
+        raise ValueError("同一证券不能建立多个持仓账本")
     frequency = run["strategy"]["manifest"]["frequency"]
     same_close = run.get("execution_timing", "next_open") == "same_close"
     if same_close and frequency != "d":
@@ -84,7 +94,10 @@ def backtest(job):
     if (len({r["calendar_date"] for r in window}) != expected_days
             or any(r["is_trading_day"] not in ("0", "1") for r in window)):
         raise ValueError("冻结交易日历在预热或回测区间存在缺口，请补采日历后新建回测")
-    universe_input = HistoricalUniverse(calendar if frequency == 'd' else [prior_calendar[-1]]+calendar, version) if 'universe' in run['strategy']['manifest'].get('datasets',[]) else None
+    universe_input = None
+    if uses_pool:
+        pool_days = calendar if frequency == "d" else [prior_calendar[-1]] + calendar
+        universe_input = HistoricalUniverse(pool_days, version, effective=bool(mapped))
     bars, histories, dividends = {}, {}, {}
     basic = {r["code"]: r for r in db.payloads("instruments", version=version)}
     asset_rules = run.get("asset_rules") or {c: rules_for(c, basic.get(c), start, end) for c in codes}
@@ -103,7 +116,7 @@ def backtest(job):
         if any(not b.get("preclose") or not math.isfinite(b["preclose"]) or b["preclose"] <= 0
                for b in histories[code] + [bars[code][day] for day in calendar]):
             raise ValueError(f"{code} 的预热/交易窗口缺少有效前收盘基准，无法可靠计算连续价格与交易边界")
-        events = db.payloads("dividends", code=code, version=version)
+        events = (code_changes.series_rows if code in linked else db.payloads)("dividends", code=code, version=version)
         events += [event for event in run.get("supplemental_actions", []) if event["code"] == code]
         if asset_rules[code]["kind"] == "etf":
             tick = D(asset_rules[code]["tick"])
@@ -169,6 +182,11 @@ def backtest(job):
         raise ValueError("基准缺少起始日前最后一个交易日行情，未将净值起点退到更早日期")
     benchmark_base = prior_benchmark[-1]["close"]
     cash, initial = D(cfg["capital"]), D(cfg["capital"])
+    # 账本键在整个运行期间不变。策略、成交和报告使用时点有效代码。
+    def public_keys(values, day):
+        return {code_changes.trading_code(k, day): v for k, v in values.items()} if linked else values
+
+    transfers = []
     lots = {c: [] for c in codes}
     claims, orders, trades, equity, cashflows = {}, [], [], [], []
     intraday_equity = []
@@ -240,10 +258,20 @@ def backtest(job):
             universe_ref = visible_pool['source_batch']
             universe_references[universe_ref] = {key:value for key,value in visible_pool.items() if key != 'data'}
             context['universe'] = visible_pool
+        aliases = public_keys({c: c for c in codes}, valuation_day)
+        if linked:
+            context["codes"] = list(aliases)
+            context["security_ids"] = {key: code_changes.SECURITY_ID if c in linked else c for key, c in aliases.items()}
+            for key in ("history", "targets", "bar_present"):
+                if key in context:
+                    context[key] = public_keys(context[key], valuation_day)
+            for key in ("positions", "sellable"):
+                context["account"][key] = public_keys(context["account"][key], valuation_day)
+            context["data"] = {k: public_keys(v, valuation_day) for k, v in financial_data.items()}
         desired = strategy.on_bar(context)
-        if not isinstance(desired, dict) or set(desired) - set(codes):
+        if not isinstance(desired, dict) or set(desired) - set(aliases):
             raise ValueError("策略必须返回股票池内代码到目标权重的字典")
-        weights = {c: float(desired.get(c, 0)) for c in codes}
+        weights = {c: float(desired.get(key, 0)) for key, c in aliases.items()}
         if any(not math.isfinite(w) or w < 0 or w > 1 for w in weights.values()) or sum(weights.values()) > 1.00000001:
             raise ValueError("做多现金账户权重必须有限、非负且合计不超过 1")
         for code, weight in weights.items():
@@ -371,12 +399,15 @@ def backtest(job):
             fees = fee(notional, side, day, cfg, rule)
             if side == "buy":
                 cash -= notional + fees["total"]
-                lots[code].append({"quantity": executable, "bought": day, "release": day})
+                lots[code].append({"quantity": executable, "bought": day, "release": day,
+                                   "cost": notional + fees["total"]})
             else:
                 remaining = executable
                 for lot in lots[code]:
                     if lot["bought"] < day and lot["release"] <= day:
                         taken = min(remaining, lot["quantity"])
+                        if lot["quantity"] and "cost" in lot:
+                            lot["cost"] -= lot["cost"] * taken / lot["quantity"]
                         lot["quantity"] -= taken
                         remaining -= taken
                 cash += notional - fees["total"]
@@ -400,6 +431,12 @@ def backtest(job):
 
     for index, day in enumerate(calendar):
         jobs.heartbeat(job["id"], index, len(calendar))
+        if linked and day == code_changes.CHANGE["effective_date"]:
+            held = [dict(lot) for lot in lots[linked[0]] if lot["quantity"]]
+            transfers.append({"date": day, "security_id": code_changes.SECURITY_ID,
+                              "old_code": code_changes.CODES[0], "new_code": code_changes.CODES[1],
+                              "quantity": quantity(linked[0]), "lots": held,
+                              "cost": cents(sum((lot.get("cost", D(0)) for lot in held), D(0))), "fees": 0})
         # 除权日确认应收及锁定送股；派息/红股上市按各自日期处理。
         for code in codes:
             previous, current = histories[code][-1], bars[code][day]
@@ -514,6 +551,19 @@ def backtest(job):
     if universe_input:
         result['universe_snapshots'] = list(universe_references.values())
         result['universe_input_note'] = UNIVERSE_NOTE
+    if linked:
+        result["code_transfers"] = transfers
+        for entry in orders + trades + cashflows:
+            if entry["code"] in linked:
+                day = entry.get("execution_date") or entry.get("date") or entry["signal_date"]
+                entry["ledger_code"] = entry["code"]
+                entry["code"] = code_changes.trading_code(entry["code"], day)
+                if "signal_date" in entry:
+                    entry["signal_code"] = code_changes.trading_code(entry["ledger_code"], entry["signal_date"])
+        for point in equity + intraday_equity:
+            for field in ("positions", "sellable"):
+                point[field] = public_keys(point[field], point["date"])
+        result["positions"] = public_keys(result["positions"], calendar[-1])
     jobs.heartbeat(job["id"], len(calendar), len(calendar))
     db.execute("UPDATE backtest_runs SET result=%s WHERE id=%s", (db.jb(result), job["id"]))
     jobs.log(job["id"], f"回测完成：{len(calendar)} 个交易日，{len(signal_log)} 次 {frequency} 信号，{len(trades)} 笔成交；数据版本 {version}")

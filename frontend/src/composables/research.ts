@@ -55,6 +55,7 @@ export function createResearchDesk(
   const reportRows = computed(() => reportResult.value?.[reportSection.value] || [])
   const reportIsMinute = computed(() => ['5', '15', '30', '60'].includes(reportResult.value?.signal_frequency))
   const reportFields: Record<string, string[]> = {
+    code_transfers: ['date', 'old_code', 'new_code', 'quantity', 'cost', 'fees', 'lots'],
     trades: ['date', 'code', 'side', 'quantity', 'price', 'fees'],
     orders: ['signal_date', 'execution_date', 'code', 'side', 'quantity', 'filled', 'status', 'reason'],
     cashflows: ['date', 'code', 'type', 'cash', 'receivable', 'bonus'],
@@ -86,11 +87,15 @@ export function createResearchDesk(
     return reportFields[reportSection.value] || []
   })
   const reportLabels: Record<string, string> = {
+    old_code: '原代码',
+    new_code: '新代码',
+    cost: '继承成本（元）',
+    lots: '原始买入批次',
     day: '来源池日期',
     source_batch: '完整快照批次',
     data_version: '数据版本',
     available_at: '平台就绪时刻',
-    members: '源成员数',
+    members: '成员数',
     universe_ref: '当次历史池批次',
     corporate_action_adjustment: '送转订单调整',
     dataset: '数据族',
@@ -147,7 +152,8 @@ export function createResearchDesk(
           })
           .join('；') || '—'
       )
-    if (field === 'fees') return number(value?.total)
+    if (field === 'fees') return number(value?.total ?? value)
+    if (field === 'lots') return value.map((lot: any) => lot.bought + ' · ' + lot.quantity + ' 股').join('，') || '空仓'
     if (field === 'price') return number(value, 4)
     if (['quantity', 'filled', 'bonus', 'members'].includes(field)) return number(value, 0)
     if (['cash', 'frozen_cash', 'receivable', 'nav', 'value', 'benchmark'].includes(field))
@@ -289,7 +295,8 @@ export function createResearchDesk(
       al001Formula: reportFormula(report.value.manifest),
       showStrategyExits: reportStrategyExits(report.value.manifest),
       executionTiming: report.value.manifest.execution_timing || 'next_open',
-      trades: reportResult.value.trades.filter((trade: any) => trade.code === code),
+      continuous: !!report.value.manifest.code_mapping_version,
+      trades: reportResult.value.trades.filter((trade: any) => (trade.ledger_code || trade.code) === code),
     }
     frequency.value = reportIsMinute.value ? reportResult.value.signal_frequency : 'd'
     adjustment.value = 'raw'

@@ -56,6 +56,7 @@ def bars(
     rvc001_red_exit: Literal["pink", "pink_or_green"] | None = None,
     rvc001_formula: Literal["legacy", "reconstructed"] | None = None,
     compact: bool = False,
+    continuous: bool = True,
 ):
     from stockapp import api as api_mod
 
@@ -67,9 +68,9 @@ def bars(
     formula = al001_formula or rvc001_formula or "reconstructed"
     if start > end:
         raise ValueError("起始日期不得晚于截止日期")
-    result = api_mod.chart(code, frequency, str(start), str(end), adjustment, limit, version, red_exit, formula)
+    result = api_mod.chart(code, frequency, str(start), str(end), adjustment, limit, version, red_exit, formula, continuous=continuous)
     if compact:
-        fields = {"date", "time", "open", "high", "low", "close", "volume", "ma10", "ma30", "macd", "dif", "dea",
+        fields = {"code", "date", "time", "open", "high", "low", "close", "volume", "ma10", "ma30", "macd", "dif", "dea",
                   "peTTM", "pbMRQ", "psTTM", "pcfNcfTTM", "al001", "display_scale"}
         return {**result, "data": [{k: v for k, v in bar.items() if k in fields} for bar in result["data"]]}
     return result

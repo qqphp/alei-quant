@@ -55,7 +55,7 @@ def trading_days(start, end, version):
 
 
 def snapshots(start, end, version):
-    return db.rows("SELECT DISTINCT ON(s.day) s.day::text,s.batch_id,s.codes FROM universe_snapshots s "
+    return db.rows("SELECT DISTINCT ON(s.day) s.day::text,s.batch_id,s.codes,s.excluded FROM effective_universe_snapshots s "
                    "JOIN data_batches b ON b.id=s.batch_id WHERE b.status='published' AND s.day BETWEEN %s AND %s "
                    "AND s.batch_id<=%s ORDER BY s.day,s.batch_id DESC", (start,end,version))
 
@@ -89,15 +89,15 @@ def members(start, end, version):
 def page(day, version, query="", page=1, size=100):
     source = snapshot(day,version)
     quality = db.one("SELECT coverage FROM data_batches WHERE id=%s", (source["batch_id"],))["coverage"]
-    latest = "SELECT payload FROM universe_members WHERE batch_id=%s"
-    args = [source["batch_id"]]
+    latest = "SELECT payload FROM universe_members WHERE batch_id=%s AND code<>ALL(%s::text[])"
+    args = [source["batch_id"],source["excluded"]]
     where = " WHERE position(lower(%s) in lower(payload->>'code'))>0 OR position(lower(%s) in lower(payload->>'code_name'))>0"
     args += [query,query]
     with db.connect() as conn:
         total = conn.execute("SELECT count(*) AS total FROM ("+latest+") p"+where,args).fetchone()["total"]
         data = conn.execute("SELECT payload FROM ("+latest+") p"+where+" ORDER BY payload->>'code' LIMIT %s OFFSET %s",
                             args+[size,(page-1)*size]).fetchall()
-    return {"day":day,"version":version,"source_batch":source["batch_id"],"members":len(source["codes"]),
+    return {"day":day,"version":version,"source_batch":source["batch_id"],"members":len(source["codes"]),"excluded_aliases":source["excluded"],
             "total":total,"data":[r["payload"] for r in data],"page":page,
             "missing_name_count":len(quality["universe_missing_names"]) if "universe_missing_names" in quality else None,
-            "note":"官方指定日来源回溯快照；名称、成员和交易状态均不保证当年首次发布原版。实际新代码在正式启用前已被来源返回；不能单独作为当时真实可交易的证明。名称空缺保持原值，不当作历史简称或用于识别当时ST；完整接收不代表行情完整。"}
+            "note":"官方指定日来源回溯快照；名称、成员和交易状态均不保证当年首次发布原版。按公告生效日去除同一证券的重复代码，原始快照保留；不能单独作为当时真实可交易的证明。名称空缺保持原值，不当作历史简称或用于识别当时ST；完整接收不代表行情完整。"}

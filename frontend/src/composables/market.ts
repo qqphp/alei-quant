@@ -170,6 +170,7 @@ export function createMarket({ overview, notice, action, tab }: Session) {
     })
     if (context) {
       params.set('version', String(context.version))
+      params.set('continuous', String(context.continuous))
       params.set('al001_red_exit', context.al001RedExit)
       params.set('al001_formula', context.al001Formula)
     }

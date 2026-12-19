@@ -41,7 +41,7 @@ def _plan(rows, kinds, activity, bulk, paused):
     basic = False
     for kind in kinds:
         summary[kind] = dict(expected=0, present=0, missing=0, complete=0, pending=0, failed=0,
-                             unsupported=0, empty=0, limited=0)
+                             unsupported=0, empty=0, limited=0, exceptions=0)
     for row in reversed(rows):
         day = str(row["day"])
         values = counts(row)
@@ -53,6 +53,8 @@ def _plan(rows, kinds, activity, bulk, paused):
         need_pool, current = False, {}
         for kind in kinds:
             value, total = values[kind], summary[kind]
+            if kind == "1" and row.get("exception"):
+                total["exceptions"] += 1
             state = value["state"] = _state(row, kind, value, verified, bulk, failed)
             if state == "不支持":
                 total["unsupported"] += 1
@@ -92,7 +94,7 @@ def _plan(rows, kinds, activity, bulk, paused):
         previous = current
         if need_pool and allow_pool:
             operations.append(pool)
-        records.append({"day": day, "coverage": {k: values[k] for k in kinds},
+        records.append({"day": day, "exception": bool(row.get("exception") and "1" in kinds), "coverage": {k: values[k] for k in kinds},
                         "removed": removed if isinstance(removed, list) else []})
     if basic:
         operations.insert(0, {"method": "query_stock_basic", "arguments": {}})

@@ -9,6 +9,7 @@ from .engine_fees import ENGINE_VERSION
 from .minute_bars import FREQUENCIES as MINUTE_FREQUENCIES
 from .asset_rules import rules_for
 from .corporate_actions import VERIFIED_REFERENCES
+from . import code_changes
 
 
 def _eng():
@@ -33,7 +34,12 @@ def manifest(config):
     if same_close:
         config["slippage"] = 0
     config["parameters"] = eng.plugins.validate_parameters(strategy["manifest"], config.get("parameters", {}))
-    codes = list(dict.fromkeys(config["codes"]))
+    requested = list(dict.fromkeys(config["codes"]))
+    codes = list(dict.fromkeys(code_changes.trading_code(c, config["start"]) for c in requested))
+    linked = any(c in code_changes.CODES for c in codes)
+    uses_pool = "universe" in strategy["manifest"].get("datasets", [])
+    if linked or uses_pool:
+        code_changes.verify_document()
     if not codes:
         raise ValueError("至少选择一只证券")
     config["codes"] = codes
@@ -50,6 +56,9 @@ def manifest(config):
     eng.verify_reference_documents(codes)
     dependencies = dict(sorted((distribution.metadata["Name"], distribution.version) for distribution in eng.importlib.metadata.distributions()))
     return {"config": config, "data_version": version, "strategy": strategy,
+            "code_mapping_version": code_changes.MAPPING_VERSION,
+            "code_changes": [dict(code_changes.CHANGE)] if linked or uses_pool else [],
+            "requested_codes": requested,
             "engine_version": ENGINE_VERSION, "dependencies": dependencies,
             "al001_formula": "reconstructed", "execution_timing": execution_timing,
             "python_version": sys.version.split()[0],
@@ -66,7 +75,8 @@ def manifest(config):
                 "成交量上限使用前一交易日成交量；收盘成交后登记分红权益，费用计入当日日末净值" if same_close else "成交量上限使用前一根已完成分钟 bar 的量；价格边界取当天开市已知前收盘基准，不读取执行 bar 的未来高低/收盘/成交量" if minute else "成交量上限使用前一交易日成交量；不使用执行日的未来全天量价",
                 "佣金含经手/监管等券商收费；股票另列印花税/过户费与固定股息税，已核验 ETF 二级交易无印花税/过户费、公告现金分红税率为零" if etf else "佣金含用户选择的经手/监管等券商收费，另列卖方印花税和过户费；分红使用用户固定税率假设",
                 "财报为按公告/快报更新日期过滤的当前回溯版本，日期次一交易日可用；缺少声明的数据/字段则停止",
-                *([UNIVERSE_NOTE] if 'universe' in strategy['manifest'].get('datasets',[]) else []),
+                *(["同一证券只保留一个账本，代码生效日继承原持仓、成本、持有期和未执行目标，代码切换不产生交易费用。"] if linked else []),
+                *([eng.UNIVERSE_NOTE] if uses_pool else []),
                 "分红源记录保留方案阶段；相容条款合并，只有逐字段匹配正式更正公告的已核验事件择更正版一次记账，未知经济条款冲突停止",
                 "送转除权日开盘前，跨日待执行目标按已知原始开盘价及含权益的开盘净资产重算数量；数量按各资产规则，零股不得拆分申报；这属于平台目标执行政策，不模拟券商隔夜委托自动调整",
                 "已核验的差异化分红区分实收股利与摊薄除息金额，公告来源与条款固定在清单；未知特殊行动继续停止",

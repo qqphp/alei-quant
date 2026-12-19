@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, time
 from zoneinfo import ZoneInfo
 
 from . import db
-from .code_changes import published_markers
+from .code_changes import CHANGE, CODES, published_markers, series_rows
 from .al001 import ema, attach_signals, attach_chart_indicator
 from .al001_legacy import attach_chart_indicator as attach_legacy_indicator
 
@@ -21,9 +21,9 @@ def ready_at(day, frequency):
     return datetime.combine(day, clock, ZoneInfo("Asia/Shanghai"))
 
 
-def price_series(code, frequency="d", version=None, end=None):
+def price_series(code, frequency="d", version=None, end=None, *, continuous=True):
     boundary = end + "T23:59:59.999" if end and frequency in {"5", "15", "30", "60"} else end
-    source = db.payloads("bars:" + frequency, code=code, version=version, end=boundary)
+    source = (series_rows if continuous else db.payloads)("bars:" + frequency, code=code, version=version, end=boundary)
     scale, previous_close, output = 1.0, None, []
     ema3 = ema8 = None
     for row in source:
@@ -46,14 +46,15 @@ def price_series(code, frequency="d", version=None, end=None):
 
 def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
           al001_red_exit="pink_or_green", al001_formula="reconstructed",
-          *, rvc001_red_exit=None, rvc001_formula=None):
+          *, rvc001_red_exit=None, rvc001_formula=None, continuous=True):
     # Legacy query aliases: map former RVC001 names onto AL001 internals only.
     if rvc001_red_exit is not None:
         al001_red_exit = rvc001_red_exit
     if rvc001_formula is not None:
         al001_formula = rvc001_formula
     version = db.latest_version() if version is None else version
-    data = price_series(code, frequency, version=version, end=end)
+    linked = continuous and code in CODES
+    data = price_series(code, frequency, version=version, end=end, continuous=continuous)
     now = datetime.now(ZoneInfo("Asia/Shanghai"))
     not_ready = sum(start <= b["date"] <= end and ready_at(b["date"], frequency) > now for b in data)
     data = [b for b in data if ready_at(b["date"], frequency) <= now]
@@ -65,7 +66,7 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
     else:
         attach_chart_indicator(data, start, al001_red_exit, indicator_normalization)
     factor_version, factors, factor_dates = None, [], []
-    if data and adjustment != "raw":
+    if data and adjustment != "raw" and not linked:
         coverage = db.one("SELECT id FROM data_batches WHERE method='query_adjust_factor' AND status='published' AND id<=%s "
                           "AND arguments->>'code'=%s AND arguments->>'start_date'<=%s AND arguments->>'end_date'>=%s "
                           "ORDER BY id DESC LIMIT 1", (version, code, data[0]["date"], data[-1]["date"]))
@@ -111,9 +112,11 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
         price_note = "因子区间覆盖不足，显示涨跌幅连续序列：后复权以最早已入库行情为基准，前复权按所选结束日归一；绝对价格不等同官方复权返回。"
     else:
         price_note = "未复权原始价格。"
-    markers = published_markers(code, start, end, version) if frequency == "d" and code == "sz.300114" else []
-    if markers:
-        price_note += " 2025-02-17 旧代码变更非价格标记已原样保留，未生成该日 OHLC；2025-02-17 起代码为 sz.302132，尚未合并价格或转换回测持仓。"
+    markers = published_markers(CODES[0], start, end, version) if frequency == "d" and (linked or code == CODES[0]) else []
+    if linked:
+        price_note += f" {CHANGE['effective_date']} 起 {CODES[0]} 变更为 {CODES[1]}，按生效日拼接，两段不重复计价。"
+    elif markers:
+        price_note += " 旧代码停用标记已保留，当前按原代码展示。"
     al001_note = (("AL001 新公式：MA5 / 变形振幅8日通道；日线信号使用连续价，副图按结束日最后已完成行情归一为前复权价格，不随主图复权切换。" if frequency == "d" else
                   "AL001 新公式：MA5 / 变形振幅8日通道，使用本周期原始价格；回测仅支持日线。") +
                  "红/绿箭头为公式多空转折；实际成交日期和价格按报告冻结的成交模式展示。"
@@ -126,7 +129,7 @@ def chart(code, frequency, start, end, adjustment, limit=10000, version=None,
     # Compatibility mirrors for frozen clients/reports that still read rvc001_* keys.
     al001_anchor = data[-1]["date"] if data and frequency == "d" and al001_formula == "reconstructed" else None
     rvc001_note = al001_note.replace("AL001 新公式", "RVC001 新公式").replace("AL001 旧公式", "RVC001")
-    return {"code": code, "frequency": frequency, "adjustment": adjustment,
+    return {"code": code, "frequency": frequency, "adjustment": adjustment, "code_change": CHANGE if linked else None,
             "total": len(selected), "data": selected[-limit:], "truncated": len(selected) > limit,
             "not_ready": not_ready, "non_price_markers": markers,
             "adjustment_source": "official_factors" if factors else "raw" if adjustment == "raw" else "continuous",

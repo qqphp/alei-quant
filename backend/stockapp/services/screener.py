@@ -5,7 +5,7 @@ from itertools import groupby
 
 from fastapi import HTTPException
 
-from .. import db, coverage
+from .. import db, coverage, code_changes
 from .. import screener_rules as rules
 
 
@@ -17,7 +17,7 @@ def _universe(conn, day, exchange, limit):
     rows = conn.execute(
         coverage.BASIC + """
            SELECT i.code, COALESCE(i.payload->>'code_name','') AS name
-           FROM universe_snapshots s CROSS JOIN LATERAL unnest(s.codes) m(code)
+           FROM effective_universe_snapshots s CROSS JOIN LATERAL unnest(s.codes) m(code)
            JOIN basic i ON i.code=m.code
            WHERE s.batch_id=%s AND i.payload->>'type'='1' AND i.code LIKE %s
              AND coalesce(i.payload->>'ipoDate','')<=s.day::text
@@ -28,6 +28,20 @@ def _universe(conn, day, exchange, limit):
 
 
 def _series(conn, codes, days):
+    # 跨变更日使用有效代码，禁止用来源回溯生成的同日别名替代缺失价格。
+    if str(days[0]) < code_changes.CHANGE["effective_date"] <= str(days[-1]) and code_changes.CODES[1] in codes:
+        old, new = code_changes.CODES
+        series = conn.execute(
+            """SELECT i.day::text AS date, r.payload->>'open' AS open, r.payload->>'high' AS high,
+                      r.payload->>'low' AS low, r.payload->>'close' AS close, r.payload->>'volume' AS volume
+               FROM daily_bar_index i JOIN source_records r ON r.id=i.source_id
+               JOIN security_codes c ON c.code=i.code AND i.day>=c.valid_from
+                 AND (c.valid_until IS NULL OR i.day<c.valid_until)
+               WHERE i.code=ANY(%s) AND i.day=ANY(%s::date[]) ORDER BY i.day""", ([old, new], days)
+        ).fetchall()
+        if series:
+            yield new, series
+        codes = [code for code in codes if code not in (old, new)]
     # Stream one security at a time instead of materializing the market in Python.
     with conn.cursor(name="screener_bars") as cursor:
         cursor.execute(

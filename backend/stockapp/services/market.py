@@ -5,7 +5,7 @@ from fastapi import HTTPException
 from fastapi.responses import Response
 
 from .. import db
-from ..code_changes import REFERENCE as CODE_CHANGE_REFERENCE
+from ..code_changes import CHANGE, CODES
 from ..screening import MarketFilter, search
 from ..source_revisions import ZHONGYAN_LIMIT
 
@@ -77,7 +77,7 @@ def instrument_detail(code: str):
     reports = {name: datasets.pop(name) for name in financial}
     return {
         "basic": basic[-1],
-        "code_change": CODE_CHANGE_REFERENCE if code == CODE_CHANGE_REFERENCE["code"] else None,
+        "code_change": CHANGE if code in CODES else None,
         "collection_only_action_note": ZHONGYAN_LIMIT if code == "sz.003001" else None,
         **datasets,
         "financial": reports,

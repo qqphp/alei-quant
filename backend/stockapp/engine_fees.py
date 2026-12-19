@@ -1,7 +1,7 @@
 """费用与金额量化。"""
 from decimal import Decimal, ROUND_HALF_UP
 
-ENGINE_VERSION = "cash-ledger-0.15.0"
+ENGINE_VERSION = "cash-ledger-0.16.0"
 D = lambda value: Decimal(str(value))
 
 

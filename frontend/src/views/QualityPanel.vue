@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import { RefreshCw, ArrowUpRight } from '@lucide/vue'
 import { statusNames } from '../composables/fields'
 import { api, latestRequest } from '../api'
@@ -13,7 +13,7 @@ type Day = {
   unknown: number
   pre_listing: number
 }
-type Issue = { asset: string; code: string; name: string; reason: string }
+type Issue = { asset: string; code: string; name: string; reason: string; source_url?: string; announcement?: string }
 type Plan = {
   attempts: number
   active: string | null
@@ -37,6 +37,7 @@ const names: Record<string, string> = {
   basic: '证券档案',
   pool: '证券池',
   pre: '未上市',
+  change: '代码变更',
 }
 const report = shallowRef<Report>()
 const selected = computed(() => report.value?.history[0])
@@ -44,6 +45,7 @@ type RangeRow = {
   day: string
   coverage: Record<string, Coverage & { state: string }>
   removed: string[]
+  exception: boolean
 }
 type RangeReport = {
   start: string
@@ -65,6 +67,7 @@ type RangeReport = {
       unsupported: number
       empty: number
       complete: number
+      exceptions: number
     }
   >
   active: {
@@ -105,7 +108,7 @@ const find = latestRequest()
 const filtered = computed(() =>
   (report.value?.issues || []).filter(
     (i) =>
-      (!filter.value || i.asset === filter.value) &&
+      (!filter.value || i.asset === filter.value || (filter.value === '1' && i.asset === 'change')) &&
       (i.code + ' ' + i.name).toLowerCase().includes(keyword.value.trim().toLowerCase())
   )
 )
@@ -115,7 +118,7 @@ watch([filter, keyword], () => {
 watch(rangePage, () => {
   if (historyTable.value) historyTable.value.scrollTop = 0
 })
-watch(onlyGaps, () => void action(() => selectPage(1)))
+watch(onlyGaps, () => void action(() => selectPage(1)), { flush: 'sync' })
 let selection = 0
 async function show(day: string, reset = true) {
   const request = ++selection
@@ -162,6 +165,18 @@ function full() {
   end.value = health.value?.market_day || ''
   asset.value = 'all'
   return scan()
+}
+function showException() {
+  onlyGaps.value = false
+  const index = range.value!.rows.findIndex((r) => r.exception)
+  if (index < 0) return
+  rangePage.value = Math.floor(index / 20) + 1
+  const day = range.value!.rows[index].day
+  void action(async () => {
+    await show(day)
+    await nextTick()
+    historyTable.value?.querySelector('tr.selected')?.scrollIntoView({block:'nearest'})
+  })
 }
 async function enqueue(mode: string) {
   if (!range.value || dirty.value) return
@@ -254,6 +269,9 @@ watch(
             <span :class="{ 'gap-warning': range.summary[k].missing }"
               >缺 {{ range.summary[k].missing.toLocaleString() }} 条</span
             >
+            <button v-if="range.summary[k].exceptions" class="text-button" :disabled="busy" @click="showException">
+              已核验例外 {{ range.summary[k].exceptions }} 条
+            </button>
             <span v-if="range.summary[k].pending" class="gap-warning"
               >{{ range.summary[k].pending }} 天待核验</span
             >
@@ -319,6 +337,7 @@ watch(
                 {{
                   row.coverage[k].state === '缺失' ? '缺 ' + row.coverage[k].missing : row.coverage[k].state
                 }}
+                <span v-if="k === '1' && row.exception" title="含已核验的代码变更"> · 例外</span>
               </td>
             </tr>
           </tbody>
@@ -400,7 +419,7 @@ watch(
           <h3>缺口与例外 · {{ report.issues.length }}</h3>
           <select v-model="filter" aria-label="核验资产">
             <option value="">全部资产</option>
-            <option v-for="k in ['1', '5', '2', 'basic', 'pre']" :value="k">
+            <option v-for="k in ['1', '5', '2', 'basic', 'pre', 'change']" :value="k">
               {{ names[k] }}
             </option>
           </select>
@@ -423,7 +442,10 @@ watch(
                 <td>{{ names[item.asset] }}</td>
                 <td class="mono">{{ item.code }}</td>
                 <td>{{ item.name || '—' }}</td>
-                <td class="gap-warning">{{ item.reason }}</td>
+                <td :class="{ 'gap-warning': !item.source_url }">
+                  {{ item.reason }}
+                  <a v-if="item.source_url" :href="item.source_url" target="_blank" rel="noreferrer">公告 {{ item.announcement }}</a>
+                </td>
               </tr>
             </tbody>
           </table>

@@ -87,7 +87,7 @@ function readPool(page?: number) {
     <section class="panel">
       <div class="panel-title">
         <h2>历史证券池</h2>
-        <span class="subtle">来源回溯成员 / 交易状态</span>
+        <span class="subtle">有效成员 / 交易状态</span>
       </div>
       <div class="inline-form dataset-form">
         <button class="button" :disabled="busy || invalidRange" @click="action(checkUniverseCoverage)">
@@ -119,9 +119,10 @@ function readPool(page?: number) {
       </form>
       <template v-if="universeData.day">
         <p class="research-caption">
-          {{ universeData.day }} · {{ universeData.members }} 个来源成员 · 匹配 {{ universeData.total }} 个 ·
+          {{ universeData.day }} · {{ universeData.members }} 个有效成员 · 匹配 {{ universeData.total }} 个 ·
           快照批次 {{ universeData.source_batch }} · 数据版本 {{ universeData.version }}。
           <span v-if="universeData.missing_name_count">名称缺失 {{ universeData.missing_name_count }} 个。</span>
+          <span v-if="universeData.excluded_aliases?.length">已排除重复代码 {{ universeData.excluded_aliases.join('、') }}。</span>
           {{ universeData.note }}
         </p>
         <div class="table-scroll">

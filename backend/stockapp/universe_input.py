@@ -3,15 +3,15 @@ from bisect import bisect_right
 from hashlib import sha256
 import sys
 
-from . import db
+from . import db, code_changes
 from .market import ready_at
 
 
-NOTE = "指定日完整来源回溯成员和 tradeStatus；17:30 后才可用于信号。不是历史首次发布原版，实际新代码可在正式启用前被来源回溯返回；成员/状态不能单独证明当时可交易。名称、当前类型与 ST 不传入，行情及资产规则仍独立校验；候选交易池仍为运行配置 codes。"
+NOTE = "指定日完整来源回溯成员和 tradeStatus；17:30 后才可用于信号。不是历史首次发布原版，有效池按已核验生效日排除重复别名；成员/状态不能单独证明当时可交易。名称、当前类型与 ST 不传入，行情及资产规则仍独立校验；候选交易池仍为运行配置 codes。"
 
 
 class HistoricalUniverse:
-    def __init__(self, days, version):
+    def __init__(self, days, version, *, effective=False):
         self.days = sorted(set(days))
         metadata = db.rows("SELECT DISTINCT ON(s.day) s.day::text,s.batch_id FROM universe_snapshots s "
                            "JOIN data_batches b ON b.id=s.batch_id WHERE b.status='published' "
@@ -38,6 +38,11 @@ class HistoricalUniverse:
                     raise ValueError(f"{source['day']} 历史池原始成员/状态不完整或冲突，未提供部分输入")
                 codes = tuple(sys.intern(code) for code in codes)
                 statuses = state['states']
+                if effective and all(c in codes for c in code_changes.CODES):
+                    active = code_changes.trading_code(code_changes.CODES[0], source["day"])
+                    pos = codes.index(next(c for c in code_changes.CODES if c != active))
+                    codes = codes[:pos] + codes[pos+1:]
+                    statuses = statuses[:pos] + statuses[pos+1:]
                 digest = sha256((source['day']+'\n'+'\n'.join(code+'|'+status for code,status in zip(codes,statuses))).encode()).hexdigest()
                 reference = {'day':source['day'],'source_batch':source['batch_id'],'data_version':version,
                              'available_at':ready_at(source['day'],'d').isoformat(),'members':len(codes),

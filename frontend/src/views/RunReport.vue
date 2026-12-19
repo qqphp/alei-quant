@@ -207,6 +207,7 @@ const {
         <select v-model="reportSection" aria-label="报告明细" @change="reportPage = 1">
           <option value="trades">成交记录</option>
           <option value="orders">全部订单与未成交原因</option>
+          <option v-if="reportResult.code_transfers?.length" value="code_transfers">代码变更与持仓继承</option>
           <option value="cashflows">公司行动现金流</option>
           <option value="equity">每日现金与持仓</option>
           <option v-if="reportIsMinute" value="intraday_equity">分钟现金与持仓</option>

@@ -259,14 +259,14 @@ function collectPeriod() {
           <dd>{{ detail?.basic?.ipoDate || '—' }}</dd>
         </div>
         <div>
-          <dt>{{ detail?.code_change ? '旧代码停用日期' : '退市日期' }}</dt>
+          <dt>{{ detail?.code_change && detail.code_change.code === detail.basic.code ? '旧代码停用日期' : '退市日期' }}</dt>
           <dd>{{ detail?.basic?.outDate || '—' }}</dd>
         </div>
         <div>
           <dt>当前状态</dt>
           <dd>
             {{
-              detail?.code_change
+              detail?.code_change && detail.code_change.code === detail.basic.code
                 ? '代码变更'
                 : detail?.basic?.status === '1'
                   ? '上市'
@@ -282,9 +282,8 @@ function collectPeriod() {
         </div>
       </dl>
       <p v-if="detailTab === 'profile' && detail?.code_change" class="form-note">
-        {{ detail.code_change.effective_date }} 起改为 {{ detail.code_change.successor }}。{{
-          detail.code_change.note
-        }}
+        {{ detail.code_change.code }} → {{ detail.code_change.successor }} · {{ detail.code_change.effective_date }} 生效。
+        {{ detail.code_change.note }}
         <a :href="detail.code_change.source_url" target="_blank" rel="noreferrer">实施公告</a>
       </p>
       <p v-if="detailTab === 'dividends' && detail?.collection_only_action_note" class="form-note">

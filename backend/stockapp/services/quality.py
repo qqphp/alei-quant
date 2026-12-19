@@ -164,6 +164,10 @@ def inspect_day(day=None):
                     "unknown": len(row["unknown_codes"] or []), "pre_listing": len(row["pre_listing"] or [])}
                    for row in rows]
         issues = _issues(conn, selected)
+        if event := selected.get("exception"):
+            issues.append({"asset": "change", "code": event["code"], "name": event["name"],
+                           "reason": f"已核验 · 代码变更为 {event['successor']}，无需补采",
+                           "source_url": event["source_url"], "announcement": event["announcement"]})
         attempts = _attempts(conn, selected["day"])
         plans = {}
         for kind in (*GAPS, "pool"):
