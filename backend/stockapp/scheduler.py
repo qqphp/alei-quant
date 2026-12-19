@@ -5,6 +5,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 from . import db
+from .coverage import ETF_DAILY_START
 from .catalog import DAILY_FIELDS, INDEX_FIELDS, PERIOD_FIELDS, MINUTE_FIELDS
 
 INDEX_CODES = ("sh.000001", "sh.000300", "sh.000905", "sz.399001")
@@ -71,7 +72,7 @@ def tick():
         cutoff = last_date(method)
         candidates = ready
         if method == "query_daily_history_k_ETF":
-            candidates = [d for d in candidates if d >= "2026-01-05"]
+            candidates = [d for d in candidates if d >= str(ETF_DAILY_START)]
         if method == "query_daily_adjust_factor":
             candidates = [d for d in candidates if d < day or clock >= "18:10"]
         for candidate in catchup_days(candidates,cutoff):
@@ -141,7 +142,31 @@ def tick():
         for candidate in sorted(minute_days)[:100]:
             catchup_jobs.append((f"minute-v3:{candidate}:{minute_scope}",minute_days[candidate]))
     enqueue_many(catchup_jobs)
+    if clock >= "20:30":
+        schedule_quality(today, ready)
     enqueue("macro:" + today.strftime("%Y-%m"), [operation(method, start_date=f"{today.year-2}-01-01", end_date=day) for method in (
         "query_deposit_rate_data", "query_loan_rate_data", "query_required_reserve_ratio_data")] + [
         operation("query_money_supply_data_month", start_date=f"{today.year-2}-01", end_date=today.strftime("%Y-%m")),
         operation("query_money_supply_data_year", start_date=str(today.year-2), end_date=str(today.year))])
+
+
+def schedule_quality(today, ready):
+    from .services.history import submit
+
+    ready = [d for d in ready if d >= str(ETF_DAILY_START)]
+    if not ready:
+        return
+    key = f"quality:{today}"
+    if db.one("SELECT 1 FROM jobs WHERE schedule_key=%s", (key,)):
+        return
+    monthly = today.day == 1
+    days = ready if monthly else ready[-30:] if today.weekday() == 4 else ready[-5:]
+    try:
+        submit(date.fromisoformat(days[0]), date.fromisoformat(days[-1]), "all",
+               "monthly" if monthly else "repair", schedule_key=key)
+    except ValueError as exc:
+        # 日历不完整时留下可见记录，不能让质量检查停止整个工作进程。
+        db.execute("""INSERT INTO jobs(id,kind,config,schedule_key,status,error,finished_at)
+                      VALUES(%s,'collect',%s,%s,'failed',%s,now()) ON CONFLICT DO NOTHING""",
+                   (uuid4(), db.jb({"history": {"start": days[0], "end": days[-1], "asset": "all",
+                                                "action": "audit"}, "operations": []}), key, str(exc)))

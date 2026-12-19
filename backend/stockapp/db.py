@@ -54,10 +54,12 @@ def execute(query, params=()):
 
 
 def migrate():
-    from .coverage import rebuild
+    from .coverage import migrate_etfs, rebuild
 
     with connect() as conn:
         conn.execute(Path(__file__).with_name("schema.sql").read_text(encoding="utf-8"))
+        if conn.execute("INSERT INTO schema_migrations(version) VALUES(11) ON CONFLICT DO NOTHING").rowcount:
+            migrate_etfs(conn)
         if conn.execute("INSERT INTO schema_migrations(version) VALUES(9) ON CONFLICT DO NOTHING").rowcount:
             rebuild(conn)
         if conn.execute("INSERT INTO schema_migrations(version) VALUES(10) ON CONFLICT DO NOTHING").rowcount:

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
-import { ChevronLeft, RefreshCw, ArrowUpRight } from '@lucide/vue'
+import { RefreshCw, ArrowUpRight } from '@lucide/vue'
+import { statusNames } from '../composables/fields'
 import { api, latestRequest } from '../api'
 import { coverageText, type Coverage } from '../coverage'
 import { useWorkspace } from '../composables/workspace'
@@ -13,11 +14,13 @@ type Day = {
   pre_listing: number
 }
 type Issue = { asset: string; code: string; name: string; reason: string }
-type Plan = { attempts: number; active: string | null; requests: number; status?: string }
+type Plan = {
+  attempts: number
+  active: string | null
+  requests: number
+}
 type Report = {
   day: string | null
-  latest: string
-  older: string | null
   history: Day[]
   issues: Issue[]
   plans: Record<string, Plan>
@@ -37,13 +40,67 @@ const names: Record<string, string> = {
 }
 const report = shallowRef<Report>()
 const selected = computed(() => report.value?.history[0])
-const records = ref<Day[]>([])
+type RangeRow = {
+  day: string
+  coverage: Record<string, Coverage & { state: string }>
+  removed: string[]
+}
+type RangeReport = {
+  start: string
+  end: string
+  asset: string
+  version: number
+  rows: RangeRow[]
+  requests: number
+  refresh: number
+  summary: Record<
+    string,
+    {
+      expected: number
+      present: number
+      missing: number
+      pending: number
+      failed: number
+      limited: number
+      unsupported: number
+      empty: number
+      complete: number
+    }
+  >
+  active: {
+    id: string
+    asset: string
+    progress: number
+    total: number
+    status: string
+  }[]
+}
+const range = shallowRef<RangeReport>()
+const start = ref(qualityDay.value && qualityDay.value < '2023-01-01' ? qualityDay.value : '2023-01-01')
+const end = ref(health.value?.market_day || '')
+const asset = ref('all')
+const onlyGaps = ref(false)
+const rangePage = ref(1)
 const historyTable = ref<HTMLElement>()
-const older = ref<string | null>(null)
+const findRange = latestRequest()
+const kinds = computed(() =>
+  range.value?.asset === 'all' ? ['1', '5', '2'] : range.value ? [range.value.asset] : []
+)
+const records = computed(() =>
+  (range.value?.rows || []).filter(
+    (r) =>
+      !onlyGaps.value ||
+      Object.values(r.coverage).some((c) => ['缺失', '采集失败', '待核验'].includes(c.state))
+  )
+)
+const currentRow = computed(() => records.value.find((r) => r.day === report.value?.day))
+const dirty = computed(
+  () =>
+    range.value?.asset !== asset.value || range.value.start !== start.value || range.value.end !== end.value
+)
 const page = ref(1),
   filter = ref(''),
   keyword = ref('')
-const input = ref(qualityDay.value)
 const find = latestRequest()
 const filtered = computed(() =>
   (report.value?.issues || []).filter(
@@ -55,31 +112,66 @@ const filtered = computed(() =>
 watch([filter, keyword], () => {
   page.value = 1
 })
-
-async function show(day = '', reset = true) {
-  const value: Report = await find('/quality' + (day ? '?day=' + day : ''))
-  if (!value) return
-  const changed = report.value?.day !== value.day
-  report.value = value
-  if (reset || !records.value.length || !records.value.some((r) => r.day === value.day)) {
-    records.value = value.history
-    older.value = value.older
-    if (historyTable.value) historyTable.value.scrollTop = 0
-  } else {
-    records.value = records.value.map((r) => value.history.find((x) => x.day === r.day) || r)
+watch(rangePage, () => {
+  if (historyTable.value) historyTable.value.scrollTop = 0
+})
+watch(onlyGaps, () => void action(() => selectPage(1)))
+let selection = 0
+async function show(day: string, reset = true) {
+  const request = ++selection
+  qualityDay.value = day
+  if (!day) {
+    report.value = undefined
+    return
   }
-  qualityDay.value = day ? value.day || day : ''
-  if (changed || reset) input.value = value.day || day
-  page.value = changed || reset ? 1 : Math.min(page.value, Math.max(1, Math.ceil(filtered.value.length / 50)))
   if (reset) {
-    filter.value = ''
+    filter.value = range.value?.asset === 'all' ? '' : range.value?.asset || ''
     keyword.value = ''
+    page.value = 1
   }
+  const value: Report = await find('/quality?day=' + day)
+  if (!value || request !== selection) return
+  report.value = value
+  page.value = Math.min(page.value, Math.max(1, Math.ceil(filtered.value.length / 50)))
 }
-function selectDay(day: string) {
-  filter.value = ''
-  keyword.value = ''
-  void action(() => show(day, false))
+async function selectPage(n: number) {
+  rangePage.value = n
+  await show(records.value[(n - 1) * 20]?.day || '')
+}
+async function scan(reset = true) {
+  if (!end.value) end.value = health.value?.market_day || ''
+  if (!end.value) return
+  const query =
+    !reset && range.value ? range.value : { start: start.value, end: end.value, asset: asset.value }
+  const value: RangeReport = await findRange(
+    '/quality/history?' +
+      new URLSearchParams({
+        start: query.start,
+        end: query.end,
+        asset: query.asset,
+      })
+  )
+  if (!value) return
+  range.value = value
+  const index = records.value.findIndex((r) => r.day === qualityDay.value)
+  rangePage.value = Math.floor(Math.max(0, index) / 20) + 1
+  await show(records.value[Math.max(0, index)]?.day || '', reset || index < 0)
+}
+function full() {
+  start.value = '2023-01-01'
+  end.value = health.value?.market_day || ''
+  asset.value = 'all'
+  return scan()
+}
+async function enqueue(mode: string) {
+  if (!range.value || dirty.value) return
+  const { start, end, asset } = range.value
+  const result = await api(
+    '/quality/history?' + new URLSearchParams({ start, end, asset, action: mode }),
+    'POST'
+  )
+  notice.value = '已入队 ' + result.requests + ' 项操作，完成后自动复核。'
+  await openJob(result.job_id)
 }
 async function repair(asset: string) {
   const day = report.value?.day
@@ -90,7 +182,7 @@ async function repair(asset: string) {
     : day + ' ' + names[asset] + ' 补采已入队，任务结束后将重新核验。'
   await openJob(result.job_id)
 }
-onMounted(() => action(() => show(qualityDay.value)))
+onMounted(() => action(() => scan()))
 watch(
   [
     tab,
@@ -99,67 +191,156 @@ watch(
     () => health.value?.active_jobs,
     data.qualityRefresh,
   ],
-  () => {
-    if (tab.value === 'data' && section.value === 'quality') void action(() => show(qualityDay.value, false))
+  ([, , latest], [, , previous]) => {
+    if (tab.value !== 'data' || section.value !== 'quality') return
+    const follow = !!latest && latest !== previous && end.value === previous && !dirty.value
+    if (follow) {
+      end.value = latest
+      if (qualityDay.value === previous) qualityDay.value = latest
+    }
+    void action(() => scan(follow))
   }
 )
 </script>
 <template>
   <div class="quality">
+    <section class="panel quality-range">
+      <div class="panel-title">
+        <h2>历史日线核验</h2>
+        <span class="subtle" v-if="range">{{ range.rows.length }} 个交易日 · 版本 {{ range.version }}</span>
+        <button class="text-button" :disabled="busy" @click="action(full)">全量核验 · 2023 年至今</button>
+      </div>
+      <form class="quality-jump inline-form" @submit.prevent="action(() => scan())">
+        <input aria-label="开始日期" type="date" v-model="start" :max="end" required />
+        <span>至</span>
+        <input
+          aria-label="结束日期"
+          type="date"
+          v-model="end"
+          :min="start"
+          :max="health?.market_day"
+          required
+        />
+        <select aria-label="区间资产" v-model="asset">
+          <option value="all">全部资产</option>
+          <option v-for="k in ['1', '5', '2']" :key="k" :value="k">
+            {{ names[k] }}
+          </option>
+        </select>
+        <button class="button" :disabled="busy"><RefreshCw :size="15" />核验区间</button>
+        <button
+          type="button"
+          class="button primary"
+          :disabled="busy || dirty || !range?.requests || !!range?.active.length"
+          @click="action(() => enqueue('repair'))"
+        >
+          补采缺口{{ range && !dirty ? ' · ' + range.requests + ' 项' : '' }}
+        </button>
+        <button
+          type="button"
+          class="button"
+          :disabled="busy || dirty || !range?.refresh || !!range?.active.length || asset === '2'"
+          @click="action(() => enqueue('refresh'))"
+        >
+          重查证券池{{ range && !dirty && asset !== '2' ? ' · ' + range.refresh + ' 天' : '' }}
+        </button>
+      </form>
+      <template v-if="range">
+        <p v-if="dirty" class="market-stats-note gap-warning">条件有变化，下面仍是上次结果。请先核验区间。</p>
+        <div class="quality-totals">
+          <div v-for="k in kinds" :key="k">
+            <strong>{{ names[k] }}</strong>
+            <span>{{ range.summary[k].complete }} 天齐全</span>
+            <span :class="{ 'gap-warning': range.summary[k].missing }"
+              >缺 {{ range.summary[k].missing.toLocaleString() }} 条</span
+            >
+            <span v-if="range.summary[k].pending" class="gap-warning"
+              >{{ range.summary[k].pending }} 天待核验</span
+            >
+            <span v-if="range.summary[k].failed" class="gap-warning"
+              >{{ range.summary[k].failed }} 天采集失败</span
+            >
+            <span v-if="range.summary[k].limited" class="gap-warning"
+              >{{ range.summary[k].limited }} 天达上限</span
+            >
+            <span v-if="range.summary[k].unsupported">{{ range.summary[k].unsupported }} 天不支持</span>
+            <span v-if="range.summary[k].empty">{{ range.summary[k].empty }} 天无成员</span>
+          </div>
+        </div>
+        <div v-if="range.active.length" class="quality-progress inline-form">
+          <button
+            v-for="job in range.active"
+            :key="job.id"
+            class="text-button"
+            @click="action(() => openJob(job.id))"
+          >
+            {{ names[job.asset] || '区间' }} ·
+            {{ job.status === 'waiting' ? '等待续跑' : statusNames[job.status] }} {{ job.progress }} /
+            {{ job.total || '—' }}
+            <ArrowUpRight :size="14" />
+          </button>
+        </div>
+        <p class="market-stats-note">
+          缺口按已知成员计算。补采会跳过停牌个股，重查证券池会重新请求区间名单并保留旧版本。操作数为预估，分页和重试另计。
+        </p>
+      </template>
+    </section>
     <section class="panel">
       <div class="panel-title">
         <h2>每日覆盖</h2>
-        <button class="text-button" :disabled="busy" @click="action(() => show())">最新交易日</button>
+        <label><input type="checkbox" v-model="onlyGaps" /> 只看缺口与待核验</label>
       </div>
-      <form class="quality-jump inline-form" @submit.prevent="action(() => show(input))">
-        <input aria-label="截至日期" type="date" v-model="input" :max="health?.market_day" required />
-        <button class="button" :disabled="busy">查询至该日</button>
-      </form>
       <div ref="historyTable" class="table-scroll quality-history">
         <table>
           <thead>
             <tr>
               <th>交易日</th>
-              <th>A 股</th>
-              <th>ETF</th>
-              <th>指数</th>
+              <th v-for="k in kinds" :key="k">{{ names[k] }}</th>
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="row in records"
+              v-for="row in records.slice((rangePage - 1) * 20, rangePage * 20)"
               :key="row.day"
               :class="{ selected: row.day === report?.day }"
-              @click="selectDay(row.day)"
+              @click="action(() => show(row.day))"
             >
               <td>
-                <button class="text-button" @click.stop="selectDay(row.day)">{{ row.day }}</button>
+                <button class="text-button" @click.stop="action(() => show(row.day))">
+                  {{ row.day }}
+                </button>
               </td>
               <td
-                v-for="kind in ['1', '5', '2']"
-                :key="kind"
-                :class="{ 'gap-warning': row.coverage[kind].missing !== 0 }"
-                :title="coverageText(row.coverage[kind])"
+                v-for="k in kinds"
+                :key="k"
+                :class="{ 'gap-warning': row.coverage[k].state !== '齐全' }"
+                :title="coverageText(row.coverage[k])"
               >
                 {{
-                  row.coverage[kind].missing === null
-                    ? '待核验'
-                    : row.coverage[kind].missing
-                      ? '缺 ' + row.coverage[kind].missing
-                      : '齐全'
+                  row.coverage[k].state === '缺失' ? '缺 ' + row.coverage[k].missing : row.coverage[k].state
                 }}
               </td>
             </tr>
           </tbody>
         </table>
         <div v-if="!records.length" class="empty">
-          {{ busy ? '正在读取…' : '没有已就绪的交易日，请检查日期或采集日历。' }}
+          {{ busy ? '正在读取…' : range ? '没有符合筛选条件的交易日' : '请检查日期与交易日历。' }}
         </div>
       </div>
       <div class="pagination">
-        <span>按交易日查看 · 选中日期显示明细</span>
-        <button class="button" :disabled="busy || !older" @click="action(() => show(older!))">
-          <ChevronLeft :size="14" />
+        <span>{{ records.length }} 天 · 第 {{ rangePage }} 页</span>
+        <button
+          class="button"
+          :disabled="busy || rangePage === 1"
+          @click="action(() => selectPage(rangePage - 1))"
+        >
+          较新
+        </button>
+        <button
+          class="button"
+          :disabled="busy || rangePage * 20 >= records.length"
+          @click="action(() => selectPage(rangePage + 1))"
+        >
           更早
         </button>
       </div>
@@ -168,19 +349,22 @@ watch(
       <div class="panel-title">
         <h2>日线核验 · {{ report.day }}</h2>
         <span v-if="selected.pool_version" class="tag">证券池 {{ selected.pool_version }}</span>
-        <button
-          class="icon-button"
-          aria-label="重新核验"
-          :disabled="busy"
-          @click="action(() => show(qualityDay, false))"
-        >
+        <button class="icon-button" aria-label="重新核验" :disabled="busy" @click="action(() => scan(false))">
           <RefreshCw :size="15" />
         </button>
       </div>
+      <p class="market-stats-note gap-warning" v-if="currentRow?.removed.length">
+        新名单少了 {{ currentRow.removed.length }} 个成员，已保留旧快照。请核对
+        {{ currentRow.removed.slice(0, 8).join('、') }} 等代码。
+      </p>
       <div class="quality-metrics">
         <div v-for="kind in ['1', '5', '2']" :key="kind">
           <small>{{ selected.coverage[kind].asset }}</small>
-          <strong>{{ coverageText(selected.coverage[kind]) }}</strong>
+          <strong>{{
+            currentRow?.coverage[kind] && !selected.coverage[kind].expected
+              ? currentRow.coverage[kind].state
+              : coverageText(selected.coverage[kind])
+          }}</strong>
           <progress
             v-if="selected.coverage[kind].expected"
             :value="selected.coverage[kind].present ?? 0"
@@ -216,7 +400,9 @@ watch(
           <h3>缺口与例外 · {{ report.issues.length }}</h3>
           <select v-model="filter" aria-label="核验资产">
             <option value="">全部资产</option>
-            <option v-for="k in ['1', '5', '2', 'basic', 'pre']" :value="k">{{ names[k] }}</option>
+            <option v-for="k in ['1', '5', '2', 'basic', 'pre']" :value="k">
+              {{ names[k] }}
+            </option>
           </select>
           <input type="search" v-model="keyword" aria-label="查找缺失证券" placeholder="代码或名称" />
         </div>
@@ -245,9 +431,11 @@ watch(
             {{
               report.issues.length
                 ? '没有匹配的证券'
-                : selected.pool_version
-                  ? '当日核验范围内未发现缺口'
-                  : '请先补齐证券池。'
+                : currentRow && Object.values(currentRow.coverage).some((c) => c.state !== '齐全')
+                  ? '请核对当日覆盖状态和证券池。'
+                  : selected.pool_version
+                    ? '当日核验范围内未发现缺口'
+                    : '请先补齐证券池。'
             }}
           </p>
         </div>

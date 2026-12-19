@@ -28,10 +28,23 @@ const { updateJob, jobs, focusedJob, jobPage, jobTotal, activeJobs, logPage, loa
         <tbody>
           <tr v-for="job in jobs" :key="job.id">
             <td class="mono">
-              <button class="text-button" @click="action(() => focusJob(job.id))">{{ job.id.slice(0, 8) }}</button>
+              <button class="text-button" @click="action(() => focusJob(job.id))">
+                {{ job.id.slice(0, 8) }}
+              </button>
             </td>
             <td>
-              {{ job.quality ? '缺口补采' : job.kind === 'collect' ? '数据采集' : '策略回测' }}
+              {{
+                job.history
+                  ? job.history.action === 'refresh'
+                    ? '重查证券池'
+                    : '区间核验'
+                  : job.quality
+                    ? '缺口补采'
+                    : job.kind === 'collect'
+                      ? '数据采集'
+                      : '策略回测'
+              }}
+              <small v-if="job.history">{{ job.history.start }} 至 {{ job.history.end }}</small>
               <small v-if="job.quality">{{ job.quality.day }}</small>
             </td>
             <td>
@@ -52,7 +65,11 @@ const { updateJob, jobs, focusedJob, jobPage, jobTotal, activeJobs, logPage, loa
                 取消
               </button>
               <button
-                v-if="!job.quality && ['failed', 'cancelled', 'interrupted'].includes(job.status)"
+                v-if="
+                  !job.quality &&
+                  (!job.history || job.progress < job.total) &&
+                  ['failed', 'cancelled', 'interrupted'].includes(job.status)
+                "
                 class="text-button"
                 :disabled="busy"
                 @click="action(() => updateJob(job.id, 'retry'))"
@@ -103,7 +120,9 @@ const { updateJob, jobs, focusedJob, jobPage, jobTotal, activeJobs, logPage, loa
       <div>
         <strong>{{ focusedJob.id }}</strong>
         <span>{{ focusedJob.error }}</span>
-        <button class="icon-button" aria-label="关闭日志" @click="focusedJob = null"><X :size="14" /></button>
+        <button class="icon-button" aria-label="关闭日志" @click="focusedJob = null">
+          <X :size="14" />
+        </button>
       </div>
       <p v-for="(log, i) in focusedJob.logs" :key="i">
         <time>{{ dateTime(log.created_at) }}</time>

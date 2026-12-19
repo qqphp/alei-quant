@@ -1,30 +1,77 @@
 """以交易日和资产为单位诊断缺口，复用串行采集队列。"""
+from bisect import bisect_left, bisect_right
 from datetime import date
 from uuid import uuid4
 
 from .. import db
 from ..catalog import DAILY_FIELDS, INDEX_FIELDS
-from ..coverage import BASIC, counts, read_days, trading_days
+from ..coverage import BASIC, ETF_DAILY_START, INDICES, counts, read_days, trading_days
 
 BULK = {"1": "query_daily_history_k_AStock", "5": "query_daily_history_k_ETF"}
 GAPS = {"1": "stock_gaps", "5": "etf_gaps", "2": "index_gaps", "basic": "unknown_codes"}
 MAX_ATTEMPTS = 3
-ETF_START = date(2026, 1, 5)
+
+
+def repair_activity(conn, days):
+    """按实际到达的日期计轮数。一次任务内的分页、同日多代码和断点重试只算一轮。"""
+    ordered = sorted(map(str, days))
+    jobs = conn.execute(
+        """SELECT id,status,started_at,progress,total,config->'quality' AS quality,config->'history' AS history
+           FROM jobs WHERE kind='collect' AND (config ? 'quality' OR config ? 'history')
+           ORDER BY created_at DESC"""
+    ).fetchall()
+    active, rounds, failed, verified = [], {}, {}, set()
+    history_ids = []
+    for job in jobs:
+        target = job["history"] or job["quality"]
+        start = target.get("start") or target["day"]
+        end = target.get("end") or target["day"]
+        if start > ordered[-1] or end < ordered[0]:
+            continue
+        if job["status"] in ("queued", "running", "waiting"):
+            active.append({"id": job["id"], "status": job["status"], "progress": job["progress"],
+                           "total": job["total"], "start": start, "end": end, "asset": target["asset"],
+                           "action": target.get("action", "repair")})
+        if job["history"]:
+            history_ids.append(job["id"])
+        elif job["started_at"]:
+            key = start, target["asset"]
+            if key not in rounds and job["status"] == "failed":
+                failed[key] = True
+            rounds.setdefault(key, set()).add(job["id"])
+
+    batches = conn.execute(
+        """SELECT DISTINCT ON(job_id,method,arguments) job_id,method,arguments,id,status,
+                  CASE WHEN status='failed' THEN coverage->'conflict'->'removed' END AS removed
+           FROM data_batches WHERE job_id=ANY(%s::uuid[]) AND status IN ('published','failed')
+           ORDER BY job_id,method,arguments,id DESC""", (history_ids,),
+    ).fetchall()
+    methods = {v: k for k, v in BULK.items()}
+    methods.update(query_all_stock="pool", query_stock_basic="basic")
+    for batch in sorted(batches, key=lambda r: r["id"]):
+        args = batch["arguments"]
+        first = args.get("date") or args.get("day") or args.get("start_date") or ordered[0]
+        last = args.get("end_date", first if args else ordered[-1])
+        kind = methods.get(batch["method"])
+        if not kind:
+            kind = "2" if args.get("code") in INDICES else "1" if args.get("fields") == DAILY_FIELDS else "5"
+        for day in ordered[bisect_left(ordered, first):bisect_right(ordered, last)]:
+            key = day, kind
+            rounds.setdefault(key, set()).add(batch["job_id"])
+            if batch["status"] == "failed":
+                failed[key] = batch["removed"] or True
+            elif kind == "pool":
+                verified.add(day)
+                failed.pop(key, None)
+    return active, rounds, failed, verified
 
 
 def _attempts(conn, day):
-    rows = conn.execute(
-        """SELECT config->'quality'->>'asset' AS asset, id,status,started_at
-           FROM jobs WHERE kind='collect' AND config->'quality'->>'day'=%s
-           ORDER BY created_at DESC""", (str(day),),
-    ).fetchall()
+    active, rounds, _, _ = repair_activity(conn, [day])
     attempts = {}
-    for job in rows:
-        state = attempts.setdefault(job["asset"], {"attempts": 0, "active": None, "status": job["status"]})
-        if job["status"] in ("queued", "running", "waiting"):
-            state["active"] = job["id"]
-        if job["started_at"]:
-            state["attempts"] += 1
+    for kind in (*GAPS, "pool"):
+        job = next((j for j in active if j["asset"] in (kind, "all")), None)
+        attempts[kind] = {"attempts": len(rounds.get((str(day), kind), ())), "active": job and job["id"]}
     return attempts
 
 
@@ -54,8 +101,8 @@ def _reason(kind, day, profile, evidence):
         return "缺少可识别的证券档案"
     if profile.get("trade_status") == "0":
         return "证券池标记停牌"
-    if kind == "5" and day < ETF_START:
-        return "超出 ETF 历史覆盖范围"
+    if kind == "5" and day < ETF_DAILY_START:
+        return "早于项目 ETF 日线核验起点"
     record = max((evidence[k] for k in (profile["code"], BULK.get(kind)) if k in evidence),
                  key=lambda r: r["id"], default=None)
     if not record:
@@ -92,7 +139,7 @@ def _operations(row, asset, issues):
         return [] if row["pool_version"] else [{"method": "query_all_stock", "arguments": {"day": day}}]
     if asset == "basic":
         return [{"method": "query_stock_basic", "arguments": {}}] if row["unknown_codes"] else []
-    if asset == "5" and row["day"] < ETF_START:
+    if asset == "5" and row["day"] < ETF_DAILY_START:
         return []
     codes = [r["code"] for r in issues if r["asset"] == asset and not r["paused"]]
     # 大面积缺失用当日批量接口，避免为全市场逐只发起数千次请求。
@@ -122,7 +169,7 @@ def inspect_day(day=None):
         for kind in (*GAPS, "pool"):
             ops = _operations(selected, kind, issues)
             state = attempts.get(kind, {"attempts": 0, "active": None})
-            if ops or state["active"]:
+            if ops:
                 plans[kind] = {**state, "requests": len(ops)}
         return {"day": selected["day"], "latest": trading_days(conn)[0], "history": history[:20],
                 "older": days[20] if len(days) > 20 else None, "issues": issues, "plans": plans,
@@ -132,7 +179,7 @@ def inspect_day(day=None):
 def repair(day, asset):
     with db.connect() as conn:
         # 读取实时缺口，不接收前端指定的代码或方法。并发点击共用一条任务。
-        conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"quality:{day}:{asset}",))
+        conn.execute("SELECT pg_advisory_xact_lock(81432003)")
         if trading_days(conn, day) != [day]:
             raise ValueError("只能补采已经就绪的交易日")
         state = _attempts(conn, day).get(asset, {})

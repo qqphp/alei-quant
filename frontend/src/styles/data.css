@@ -230,6 +230,30 @@ progress {
   align-items: start;
   gap: var(--gap);
 }
+.quality-range {
+  grid-column: 1 / -1;
+}
+.quality-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  padding: 6px 16px;
+  font-size: 13px;
+}
+.quality-totals div,
+.quality-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.quality-progress {
+  padding: 8px 16px 0;
+}
+.quality .panel-title label {
+  font-size: 13px;
+  color: var(--muted);
+}
 .quality-jump,
 .quality-issues > .inline-form {
   padding: 12px 16px;

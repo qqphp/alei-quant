@@ -117,6 +117,9 @@ class Session:
             if result.error_code != "0":
                 raise SourceError(f"末页失败 {result.error_code}: {result.error_msg}")
             protocol_complete = True
+            if endpoint.method in ("query_daily_history_k_ETF", "query_daily_history_k_AStock"):
+                if arguments.get("date") and any(r.get("date") != arguments["date"] for r in data):
+                    raise SourceError("批量日线返回日期不符，未发布")
             if not data and endpoint.dataset in {"bars", "bars:d", "instruments", "universe", "calendar"}:
                 raise SourceError(f"{endpoint.label} 返回空；可能未就绪、源不覆盖或查询失败，未覆盖旧数据")
             staged, not_ready, non_price_markers, collection_revisions = [], 0, [], []
@@ -170,6 +173,15 @@ class Session:
                             raise SourceError("证券池同一代码的名称或状态冲突，未发布快照")
                         universe_duplicates[code] = len(rows)
             with db.connect() as conn:
+                if endpoint.dataset == "universe" and getattr(self, "refresh_pool", False):
+                    old = conn.execute("""SELECT s.codes FROM universe_snapshots s JOIN daily_coverage c
+                                          ON s.batch_id=c.pool_version WHERE c.day=%s""",
+                                       (arguments["day"],)).fetchone()
+                    if old:
+                        removed = sorted(set(old["codes"]) - grouped.keys())
+                        if removed:
+                            conflict = {"removed": removed, "day": arguments["day"]}
+                            raise SourceError(f"历史池减少 {len(removed)} 个成员，保留原快照，需人工核验")
                 # 不变内容不产生修订；旧值始终保留。发布标记与新行处于同一事务。
                 conn.execute("CREATE TEMP TABLE incoming_records (dataset text,record_key text,code text,period text,payload jsonb,content_hash text,batch_id bigint) ON COMMIT DROP")
                 seen = {}
@@ -216,6 +228,8 @@ class Session:
                              "SELECT period::date,code,id,batch_id FROM source_records WHERE dataset='bars:d' AND batch_id=%s "
                              "ON CONFLICT(day,code) DO UPDATE SET source_id=excluded.source_id,batch_id=excluded.batch_id "
                              "WHERE excluded.batch_id>daily_bar_index.batch_id", (batch,))
+                if endpoint.method == "query_daily_history_k_ETF":
+                    coverage.record_etfs(conn, batch)
                 coverage.on_publish(conn, batch, endpoint.dataset, arguments, additions)
         except BaseException as exc:
             db.execute("UPDATE data_batches SET status='failed',fields=%s,row_count=%s,coverage=%s WHERE id=%s",
@@ -280,11 +294,12 @@ def collect(job):
     from .services.quality import pending
 
     target = job["config"].get("quality")
+    history = job["config"].get("history")
     remaining = pending(target) if target else None
     if target and not remaining:
         jobs.log(job["id"], "已没有可补采的缺口，未请求数据源。")
         return
-    operations = job["config"].get("operations") or bundle(job["config"])
+    operations = job["config"]["operations"] if history else job["config"].get("operations") or bundle(job["config"])
     operations = [validate_operation(o) for o in operations]
     digest = hashlib.sha256(db.dumps(operations).encode()).hexdigest()
     checkpoint = job["checkpoint"]
@@ -310,10 +325,12 @@ def collect(job):
             if not skip:
                 if source is None:
                     source = stack.enter_context(Session(job["id"]))
+                    if history:
+                        source.refresh_pool = True
                 try:
                     source.query(operation)
                 except SourceError as exc:
-                    if not target:
+                    if not (target or history):
                         raise
                     # 单个代码无数据时其余代码仍应执行。保留失败批次，最后统一复核。
                     jobs.log(job["id"], f"{operation['arguments'].get('code', operation['method'])}：{exc}", "error")
@@ -321,6 +338,9 @@ def collect(job):
             if index+1 < len(operations) and ((index+1-cursor) >= 100 or time.monotonic()-segment_start >= 60):
                 raise jobs.CollectionSlice(f"本段已提交 {index+1-cursor} 项操作，达到 100 项或 60 秒调度阈值；让出唯一采集通道后按检查点继续")
             time.sleep(0.15)
+    if history:
+        from .services.history import recheck
+        recheck(job["id"], history)
     if target and pending(target):
         raise SourceError("补采后仍存在缺口，已保留成功的数据。请在数据质量中查看剩余缺口和次数。")
 

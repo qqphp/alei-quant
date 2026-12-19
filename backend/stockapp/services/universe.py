@@ -7,6 +7,7 @@ from uuid import uuid4
 from fastapi.responses import StreamingResponse
 
 from .. import db, jobs, universe
+from ..coverage import ETF_DAILY_START
 
 
 def coverage(start: date, end: date, version: int | None):
@@ -83,8 +84,8 @@ def backfill_history(start: date, end: date, asset: str, pool_mode: str):
     codes = sorted({code for code in pool if types.get(code) == asset_type})
     if not codes:
         raise ValueError("当日证券池尚无对应类型的证券，未自动改用当前名单")
-    if asset == "etf" and start < date(2026, 1, 5):
-        raise ValueError("BaoStock ETF 历史覆盖从 2026-01-05 起")
+    if asset == "etf" and start < ETF_DAILY_START:
+        raise ValueError(f"项目 ETF 日线回填从 {ETF_DAILY_START} 起")
     config = {
         "codes": codes,
         "start": str(start),
@@ -102,7 +103,7 @@ def backfill_history(start: date, end: date, asset: str, pool_mode: str):
         ),
     }
     if classification_sources:
-        config["note"] += "；缺档案成员仅采用明确核验的交易所分类：" + "、".join(classification_sources) + "（不补写来源档案/名称/状态）"
+        config["note"] += "；缺档案成员仅采用已发布 ETF 日线接口或已核验的交易所分类：" + "、".join(classification_sources) + "（不补写来源档案/名称/状态）"
     return {
         "job_id": jobs.submit_collection(config),
         "codes": len(codes),

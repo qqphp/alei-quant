@@ -1,16 +1,47 @@
 """盘后行情统一日期与每日覆盖投影。只在发布事务中维护证券池及缺口。"""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .market import ready_at
 
 INDICES = ["sh.000001", "sh.000300", "sh.000905", "sz.399001"]
 ASSETS = {"1": "A 股", "5": "ETF", "2": "主要指数"}
-BASIC = """WITH basic AS MATERIALIZED (
+ETF_DAILY_START = date(2023, 1, 1)
+BASIC = """WITH profiles AS MATERIALIZED (
   SELECT DISTINCT ON(r.code) r.code,r.payload FROM source_records r JOIN data_batches b ON b.id=r.batch_id
   WHERE r.dataset='instruments' AND b.status='published'
   ORDER BY r.code,r.batch_id DESC
+), basic AS MATERIALIZED (
+  SELECT code,payload FROM profiles
+  UNION ALL
+  SELECT e.code,jsonb_build_object('code',e.code,'type','5')
+  FROM etf_classification e WHERE NOT EXISTS (SELECT 1 FROM profiles p WHERE p.code=e.code)
 ) """
+
+
+def migrate_etfs(conn):
+    """仅用已发布的全市场 ETF 接口证明资产类型。不补写证券档案、上市日期或历史池。"""
+    conn.execute("""CREATE TABLE etf_classification (
+        code text PRIMARY KEY, first_batch bigint NOT NULL REFERENCES data_batches(id)
+    )""")
+    conn.execute("""INSERT INTO etf_classification
+        SELECT r.code,min(b.id) FROM data_batches b JOIN source_records r ON r.batch_id=b.id
+        WHERE b.status='published' AND b.method='query_daily_history_k_ETF' AND r.dataset='bars:d'
+        GROUP BY r.code""")
+    days = conn.execute("SELECT day FROM daily_coverage WHERE cardinality(unknown_codes)>0").fetchall()
+    if days:
+        rebuild(conn, [r["day"] for r in days])
+
+
+def record_etfs(conn, batch):
+    added = conn.execute("""INSERT INTO etf_classification(code,first_batch)
+        SELECT code,%s FROM incoming_records WHERE dataset='bars:d'
+        ON CONFLICT DO NOTHING RETURNING code""", (batch,)).fetchall()
+    if added:
+        days = conn.execute("SELECT day FROM daily_coverage WHERE unknown_codes && %s::text[]",
+                            ([r["code"] for r in added],)).fetchall()
+        if days:
+            rebuild(conn, [r["day"] for r in days])
 
 
 def cutoff(now=None):
@@ -113,15 +144,18 @@ def on_publish(conn, batch, dataset, arguments, additions):
         )
 
 
-def read_days(conn, days):
+def read_days(conn, days, *, compact=False):
     """即使证券池缺失也能单独核验四个指数。"""
     return conn.execute(
-        """SELECT t.day,c.pool_version,c.stock_total,c.etf_total,c.stock_gaps,c.etf_gaps,
+        """SELECT t.day,c.pool_version,c.stock_total,c.etf_total,
+                  cardinality(c.stock_gaps) AS stock_missing,cardinality(c.etf_gaps) AS etf_missing,
+                  CASE WHEN NOT %s OR cardinality(c.stock_gaps)<=20 THEN c.stock_gaps END AS stock_gaps,
+                  CASE WHEN NOT %s OR cardinality(c.etf_gaps)<=20 THEN c.etf_gaps END AS etf_gaps,
                   c.unknown_codes,c.pre_listing,
                   ARRAY(SELECT k FROM unnest(%s::text[]) k WHERE NOT EXISTS (
                     SELECT 1 FROM daily_bar_index d WHERE d.day=t.day AND d.code=k)) AS index_gaps
            FROM unnest(%s::date[]) t(day) LEFT JOIN daily_coverage c ON c.day=t.day
-           ORDER BY t.day DESC""", (INDICES, days),
+           ORDER BY t.day DESC""", (compact, compact, INDICES, days),
     ).fetchall()
 
 
@@ -129,7 +163,9 @@ def counts(row):
     result = {}
     for kind, key in (("1", "stock"), ("5", "etf"), ("2", "index")):
         expected = len(INDICES) if kind == "2" else row[key + "_total"]
-        missing = len(row[key + "_gaps"] or []) if expected is not None else None
+        missing = row.get(key + "_missing")
+        if expected is not None and missing is None:
+            missing = len(row[key + "_gaps"] or [])
         result[kind] = {"asset": ASSETS[kind], "expected": expected, "missing": missing,
                         "present": expected - missing if expected is not None else None}
     return result

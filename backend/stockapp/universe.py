@@ -22,6 +22,12 @@ def classify_pool(pool, version):
     types = {row["code"]: row.get("type") for row in db.payloads("instruments", version=version)}
     references = {code: dict(CLASSIFICATION_REFERENCES[code]) for code in pool
                   if not types.get(code) and code in CLASSIFICATION_REFERENCES}
+    missing = [code for code in pool if not types.get(code) and code not in references]
+    if missing:
+        for row in db.rows("SELECT code,first_batch FROM etf_classification WHERE first_batch<=%s AND code=ANY(%s)",
+                           (version, missing)):
+            references[row["code"]] = {"type": "5", "source": "query_daily_history_k_ETF",
+                                       "source_batch": row["first_batch"]}
     types.update({code: ref["type"] for code, ref in references.items()})
     unknown = [code for code in pool if not types.get(code)]
     if unknown:

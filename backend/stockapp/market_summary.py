@@ -60,7 +60,7 @@ def summarize(conn, version, day=None):
                 group["unknown_status"] += 1
                 continue
             group["trading"] += 1
-            item = {"code": basic["code"], "code_name": basic["code_name"], "type": kind,
+            item = {"code": basic["code"], "code_name": basic.get("code_name") or "", "type": kind,
                     "date": quote["date"], "close": quote["close"], "pctChg": quote.get("pctChg"), "amount": quote.get("amount")}
             change, amount = numeric(quote.get("pctChg")), numeric(quote.get("amount"))
             if change is None:
@@ -83,7 +83,7 @@ def summarize(conn, version, day=None):
             groups[kind] = group
     if len(indices) != coverage["2"]["present"]:
         raise ValueError("指数日线索引与已发布行情不一致")
-    complete = not snapshot["unknown_codes"] and all(item["missing"] == 0 for item in coverage.values())
+    complete = not snapshot["unknown_codes"] and all(item["expected"] and item["missing"] == 0 for item in coverage.values())
     return {
         "status": "complete" if complete else "incomplete",
         "date": day, "latest": latest[0], "previous": days[1] if len(days) > 1 else None,
@@ -91,5 +91,5 @@ def summarize(conn, version, day=None):
         "indices": indices, "groups": groups, "coverage": coverage,
         "unknown": len(snapshot["unknown_codes"] or []),
         "reason": None if snapshot["pool_version"] else "当日证券池未入库，股票与 ETF 暂无法统计。",
-        "note": "按当日证券池及当前档案分类，仅统计当日已入库日线。停牌不参与涨跌及排行。",
+        "note": "按当日证券池和当前档案分类，缺档案的 ETF 按已发布的 ETF 日线接口识别。仅统计当日已入库日线。停牌不参与涨跌及排行。",
     }

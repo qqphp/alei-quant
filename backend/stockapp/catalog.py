@@ -16,7 +16,7 @@ class Endpoint:
 
 
 ENDPOINTS = [
-    Endpoint("query_history_k_data_plus", "bars", "历史 K 线", "stockKData.md", "指数无分钟线；ETF 从 2026-01-05 起；股票分钟起点需核验"),
+    Endpoint("query_history_k_data_plus", "bars", "历史 K 线", "stockKData.md", "指数无分钟线；ETF 日线支持从 2023 年回填，分钟线从 2026-01-05 起；股票分钟起点需核验"),
     Endpoint("query_daily_history_k_AStock", "bars:d", "全市场 A 股日线", "DailyUpdates.md"),
     Endpoint("query_daily_history_k_ETF", "bars:d", "全市场 ETF 日线", "DailyUpdates.md"),
     Endpoint("query_stock_basic", "instruments", "证券基本资料", "stockBasic.md"),

@@ -79,8 +79,7 @@ function readPool(page?: number) {
         <details class="sync-details">
           <summary>数据范围说明</summary>
           <p class="form-note">
-            资产类型按固定版本档案；缺档案仅使用已核验的交易所精确代码分类并随任务说明，其他未知成员仍停止。ETF
-            可通过本机 API 指定 asset=etf。
+            资产类型按固定版本档案；缺档案时使用该版本已发布的 ETF 日线接口或已核验的交易所代码分类。其他未知成员仍停止。ETF 日线从 2023 年起可在数据质量中按区间补采。
           </p>
         </details>
       </div>

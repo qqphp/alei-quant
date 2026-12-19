@@ -73,7 +73,8 @@ class QualityTests(TestCase):
 
     def test_repair_targets_available_codes_or_one_bulk_request(self):
         issues = [{"asset": "5", "code": f"sh.{581000+i}", "paused": i == 0} for i in range(22)]
-        self.assertEqual(quality._operations({"day": date(2025, 12, 31)}, "5", issues), [])
+        self.assertEqual(quality._operations({"day": date(2022, 12, 30)}, "5", issues), [])
+        self.assertEqual(len(quality._operations({"day": date(2025, 9, 22)}, "5", issues)), 1)
         ops = quality._operations({"day": DAY}, "5", issues[:2])
         self.assertEqual(len(ops), 1)
         args = ops[0]["arguments"]

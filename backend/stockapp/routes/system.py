@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter
 
 from ..services.system import health_payload, overview_payload
-from ..services import quality
+from ..services import history, quality
 
 router = APIRouter(tags=["system"])
 
@@ -27,3 +27,14 @@ def quality_report(day: date | None = None):
 @router.post("/quality/repair")
 def repair_gaps(day: date, asset: Literal["1", "5", "2", "basic", "pool"]):
     return quality.repair(day, asset)
+
+
+@router.get("/quality/history")
+def history_report(start: date, end: date, asset: Literal["all", "1", "5", "2"] = "all"):
+    return history.audit(start, end, asset)
+
+
+@router.post("/quality/history")
+def history_task(start: date, end: date, asset: Literal["all", "1", "5", "2"],
+                 action: Literal["repair", "refresh"]):
+    return history.submit(start, end, asset, action)

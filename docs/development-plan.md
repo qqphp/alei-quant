@@ -53,7 +53,7 @@ API 和工作进程共享 Python 领域模块，避免 HTTP 请求里执行长�
 
 | 官方数据族 | 规划接口/数据 | 平台用途与注意点 |
 |---|---|---|
-| 股票、ETF、指数 K 线 | `query_history_k_data_plus()`；`query_daily_history_k_AStock()`、`query_daily_history_k_ETF()` | 支持的日/周/月及 5/15/30/60 分钟；指数无分钟线。ETF 文档历史从 2026-01-05 起，分钟线起点存在口径冲突；日更接口的最早可查询日期需实测。 |
+| 股票、ETF、指数 K 线 | `query_history_k_data_plus()`；`query_daily_history_k_AStock()`、`query_daily_history_k_ETF()` | 支持的日/周/月及 5/15/30/60 分钟；指数无分钟线。ETF 日线已逐日核验至 2023 年首个交易日，分钟线仍按 2026-01-05 起采集。回测适用范围见 [引擎决策](engine-decision.md)。 |
 | 股票档案、历史证券池、交易日历 | `query_stock_basic()`、`query_all_stock(day)`、`query_trade_dates()` | 搜索、上市/退市信息、历史回测股票池和交易日驱动。历史股票池需按当日保存，减少幸存者偏差。 |
 | 行业与指数成分 | `query_stock_industry()`、`query_sz50_stocks()`、`query_hs300_stocks()`、`query_zz500_stocks()` | 股票资料、行业筛选和指数成分视图。更新日期不自动等于历史生效日；实际历史查询和成分覆盖须验证。 |
 | 估值指标 | 日 K 可返回 PE/PB/PS/PCF 等日频估值字段 | 个股估值曲线、列表排序与回测因子；页面显示字段频率、空值和数据日期。 |
